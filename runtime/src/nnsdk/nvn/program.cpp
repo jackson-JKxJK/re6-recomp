@@ -1000,6 +1000,29 @@ int nvn::tess_domain(const ProgramStage& control) {
     return outer >= 0 ? 1 : 0;
 }
 
+// A fallback uses the original pipeline layout and descriptor writes. Equal counts alone
+// do not prove that two shader interfaces are compatible.
+static bool same_descriptor_interface(const nvnshader::Translated& a, const nvnshader::Translated& b) {
+    if (a.resources.size() != b.resources.size() ||
+        a.has_bindless_set != b.has_bindless_set ||
+        a.constant_buffer_mask != b.constant_buffer_mask) return false;
+    for (size_t i = 0; i < a.resources.size(); ++i) {
+        const auto& x = a.resources[i];
+        const auto& y = b.resources[i];
+        if (std::tie(x.kind, x.binding, x.cbuf_index, x.cbuf_offset, x.texture_type,
+                     x.is_depth, x.is_written, x.has_secondary, x.secondary_cbuf_index,
+                     x.secondary_cbuf_offset, x.shift_left, x.secondary_shift_left,
+                     x.count, x.size_shift, x.handle_and_mask, x.handle_or, x.set) !=
+            std::tie(y.kind, y.binding, y.cbuf_index, y.cbuf_offset, y.texture_type,
+                     y.is_depth, y.is_written, y.has_secondary, y.secondary_cbuf_index,
+                     y.secondary_cbuf_offset, y.shift_left, y.secondary_shift_left,
+                     y.count, y.size_shift, y.handle_and_mask, y.handle_or, y.set)) return false;
+    }
+    for (size_t i = 0; i < 18; ++i)
+        if (a.constant_buffer_used[i] != b.constant_buffer_used[i]) return false;
+    return true;
+}
+
 nvn::ProgramStage::Variant nvn::alpha_variant(ProgramStage& stage, uint64_t previous_stores, int alpha_func, int alpha_ref) {
     // Keep all 64 previous-stage output bits, and do not share keys with geometry/vertex variants.
     const auto key = std::make_tuple(previous_stores, alpha_func, alpha_ref);
@@ -1014,6 +1037,21 @@ nvn::ProgramStage::Variant nvn::alpha_variant(ProgramStage& stage, uint64_t prev
     if (translate_stage(variant, previous_stores, 0, 0, 0, 0, alpha_func, alpha_ref)) {
         v.module = variant.module;
         v.cache_key = variant.cache_key;
+    }
+    // A failed alpha variant must not immediately drop the entire draw. Try the existing
+    // safe translator only on failure, preserving the alpha test and descriptor interface.
+    if (!v.module && !NVN_FLAG("no_safe_translation")) {
+        // safe_variant owns its module; do not also store that handle in alpha_variants.
+        for (int level = 1; level <= kSafeLevels; ++level) {
+            auto retry = safe_variant(stage, previous_stores, level, 0, alpha_func, alpha_ref);
+            if (retry.module) {
+                static std::atomic<int> recovered{0};
+                if (recovered++ < 32)
+                    NVN_LOG("alpha variant recovered: %016llx level %d func %d ref %d\n",
+                            static_cast<unsigned long long>(stage.print), level, alpha_func, alpha_ref);
+                return retry;
+            }
+        }
     }
     static int logged = 0;
     if (logged++ < 16)
@@ -1062,7 +1100,7 @@ nvn::ProgramStage::Variant nvn::safe_variant(ProgramStage& stage, uint64_t previ
     ProgramStage::Variant v;
     // (los mismos recursos que la de siempre, o el layout no valdría: si no, sin variante)
     if (translate_stage(variant, previous_stores, 0, 0, level, input_types, alpha_func, alpha_ref)) {
-        if (variant.shader.resources.size() == stage.shader.resources.size()) {
+        if (same_descriptor_interface(variant.shader, stage.shader)) {
             v.module = variant.module;
             v.cache_key = variant.cache_key;
         } else if (variant.module) {
