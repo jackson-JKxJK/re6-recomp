@@ -326,7 +326,7 @@ final class SettingsMenu {
 
     // ---- Performance mode (low-end preset): one row that sets the resolution and the frame rate for a weak
     // phone, and puts them back as they were when it's turned off ----
-    static final String[] RESOLUTIONS = {null, "resolution_360", "resolution_540", "resolution_900", "resolution_1080"};
+    static final String[] RESOLUTIONS = {null, "resolution_360", "resolution_540", "resolution_900", "resolution_1080", "resolution_2608x1200"};
     // Caps under 60: Low-end mode lifts them to 60 (people turn it on for the frame rate; it never lowers it)
     static final java.util.Set<String> SLOW_CAPS = new java.util.HashSet<>(java.util.Arrays.asList("fps_20", "fps_25", "fps_30", "fps_40", "fps_45"));
     static final String[] FPS_CAPS = {null, "fps_20", "fps_25", "fps_30", "fps_40", "fps_45", "60fps", "fps_90", "fps_120", "fps_144"};
@@ -456,8 +456,8 @@ final class SettingsMenu {
                         + "phones, 360p for the weakest (menus and text get softer too). With Fullscreen fit it keeps the screen's shape (16:10: "
                         + "1280x800, 1600x1000, 1920x1200). Takes effect on the next start.", "不开底座模式时游戏的渲染分辨率。540p 适合性能较弱的手机，360p 适合最弱的机器（菜单文字也会变模糊）。配合全屏适配会按屏幕比例调整（16:10 屏为 1280×800、1600×1000、1920×1200）。下次启动生效。"),
                 new String[] {tr("720p (1280x720, the game's)", "720p（1280×720，游戏默认）"), "360p (640x360)", "540p (960x540)",
-                        "900p (1600x900)", "1080p (1920x1080)"},
-                new String[] {null, "resolution_360", "resolution_540", "resolution_900", "resolution_1080"});
+                        "900p (1600x900)", "1080p (1920x1080)", "2608 × 1200"},
+                new String[] {null, "resolution_360", "resolution_540", "resolution_900", "resolution_1080", "resolution_2608x1200"});
         exclusive(tr("Aspect ratio", "宽高比"),
                 tr("The shape of the picture on your screen. 16:9 is the game's own, with black bars on a screen of "
                         + "another shape. The forced shapes stretch the game's picture (at once). Fullscreen fit renders the "
@@ -2411,7 +2411,7 @@ final class SettingsMenu {
         "no_gpu_occlusion", "no_int_attribs", "no_lens_flare", "no_motion_blur", "no_quad_derivatives", "no_readback_copies",
         "no_return_mali", "no_return_qualcomm", "no_robust", "no_count_check", "no_safe_translation", "no_shadows", "no_short_subgroups",
         "no_shuffle_qualcomm", "no_spirv_opt_brx", "no_tess", "tess_accurate", "tess_fast", "no_area", "no_deferred_clear", "no_store_ops", "no_ubwc", "no_warmup", "perf_stats", "resolution_240", "resolution_360",
-        "resolution_432", "resolution_480", "resolution_576", "resolution_648", "resolution_720", "resolution_540", "resolution_900", "resolution_1080", "shadow_cache",
+        "resolution_432", "resolution_480", "resolution_576", "resolution_648", "resolution_720", "resolution_540", "resolution_900", "resolution_1080", "resolution_2608x1200", "shadow_cache",
         "shadow_half", "shadow_quarter", "short_subgroups", "single_thread_pipelines", "small_object_culling",
         "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
     };
