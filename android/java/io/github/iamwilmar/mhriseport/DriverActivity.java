@@ -67,9 +67,9 @@ public final class DriverActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(18), dp(10), dp(10), dp(10));
-        TextView title = text("SETTINGS", 22, GOLD, true);
+        TextView title = text(SettingsMenu.localizeEnglish(this, "SETTINGS"), 22, GOLD, true);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        TextView sub = text("  ◆  GPU driver", 17, CREAM, false);
+        TextView sub = text(SettingsMenu.localizeEnglish(this, "  ◆  GPU driver"), 17, CREAM, false);
         TextView close = text("✕", 22, CREAM, false);
         close.setPadding(dp(14), dp(4), dp(14), dp(4));
         close.setBackground(plate(ROW, 1, 2));
