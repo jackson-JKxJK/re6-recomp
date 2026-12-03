@@ -445,6 +445,14 @@ final class PtBr {
         STRINGS.put("Test: log missing draws", "Teste: registrar desenhos ausentes");
         STRINGS.put("Log skipped draws and shader waits once per second in log.txt. Turn off after reproducing the glitch.", "Registra desenhos ignorados e esperas de shaders a cada segundo em log.txt. Desative após reproduzir o defeito.");
     }
+    static {
+        STRINGS.put("CURRENT FOLDER", "PASTA ATUAL");
+        STRINGS.put("Storage locations", "Locais de armazenamento");
+        STRINGS.put("AUTOMATIC SAVES", "SAVES AUTOMÁTICOS");
+        STRINGS.put("Select the game folder again to configure saves automatically.", "Selecione a pasta do jogo novamente para configurar os saves automaticamente.");
+        STRINGS.put("Adreno 840: test no LRZ first. Restart and compare the same scene before trying system memory rendering.", "Adreno 840: teste primeiro sem LRZ. Reinicie e compare a mesma cena antes de tentar a renderização na memória do sistema.");
+        STRINGS.put("Use the base game's ExeFS and RomFS, or both from the 1.0.2 update (the RomFS with the update applied).\n\nSetup searches the folder you choose and its subfolders. Keep each DLC’s title ID in its folder name.\n\nSaves and settings are configured automatically.", "Use o ExeFS e RomFS do jogo base ou ambos da atualização 1.0.2 (com a atualização aplicada ao RomFS).\n\nO aplicativo verifica a pasta selecionada e suas subpastas. Mantenha o ID de cada DLC no nome da pasta.\n\nSaves e configurações são definidos automaticamente.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
