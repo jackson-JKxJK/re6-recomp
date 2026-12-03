@@ -53,8 +53,8 @@ public final class SetupActivity extends Activity {
 
     // (the names are roles, as in SettingsMenu: WINE the page, PANEL a box, ROW a row, LIT a focused row, BRONZE a
     // chosen fill)
-    private static final int WINE = 0xFF08101A, PANEL = 0xFF0C1622, ROW = 0xFF111D2B, LIT = 0xFF1D3A5C;
-    private static final int BRONZE = 0xFF1A3352, EDGE = SettingsMenu.EDGE, GOLD = SettingsMenu.GOLD;
+    private static final int WINE = 0xFF08090F, PANEL = 0xEE141A25, ROW = 0xEE1C2433, LIT = 0xFF543047;
+    private static final int BRONZE = 0xFF342536, EDGE = 0xFF976B7F, GOLD = 0xFFF1D6C0;
     private static final int CREAM = SettingsMenu.CREAM, DIM = 0xFF8FA2B8, GOOD = 0xFF8FD8A8, ALERT = 0xFFFF9678;
 
     private File browsing;      // the browser's folder; null: the list of storages
@@ -461,6 +461,7 @@ public final class SetupActivity extends Activity {
                 }
                 prefs.edit().putBoolean(migration, true).apply();
             }
+            new Ini(data).applyOptDisplayDefaults();
             try {
                 ModFiles.prepareForLaunch(data);
             } catch (IOException e) {
@@ -524,15 +525,22 @@ public final class SetupActivity extends Activity {
         int pad = dp(14);
         LinearLayout whole = new LinearLayout(this);
         whole.setOrientation(LinearLayout.VERTICAL);
-        whole.setBackgroundColor(WINE);
+        whole.setBackground(new Re6LauncherArt());
 
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setPadding(pad * 2, pad, pad * 2, dp(8));
+        TextView brand = text("RESIDENT EVIL 6", 30, GOLD, true);
+        brand.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        brand.setLetterSpacing(0.15f);
+        top.addView(brand);
+        TextView edition = text("R E C O M P  /  O P T   T E S T", 11, 0xFFB9A5BA, false);
+        edition.setTypeface(Typeface.MONOSPACE);
+        top.addView(edition);
         LinearLayout heading = new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
         TextView t = text(title, 20, GOLD, true);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         heading.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         if (redraw != null) {
             Button language = new Button(this);
@@ -604,7 +612,7 @@ public final class SetupActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(main ? GOLD : CREAM);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        if (main) b.setTypeface(Typeface.DEFAULT_BOLD);
+        if (main) b.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         b.setBackground(states(BRONZE, LIT, main ? 2 : 1, 6));
         b.setPadding(dp(18), 0, dp(18), 0);
         b.setOnClickListener(click);
