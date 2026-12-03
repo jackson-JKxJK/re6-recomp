@@ -149,6 +149,7 @@ final class Controls {
                                         R | ZR, MINUS | L, MINUS | R, PLUS | L, PLUS | R};
 
     // Los toques
+    int hudTheme = 0;          // RE6 campaign-inspired touch overlay (DSO default)
     boolean touchOn = true;     // los controles en pantalla (apagados: solo el botón del menú)
     int opacity = 70;           // %
     int size = 100;             // %
@@ -261,6 +262,7 @@ final class Controls {
     }
 
     private void load() {
+        hudTheme = Math.max(0, Math.min(4, prefs.getInt("hud_theme", hudTheme)));
         touchOn = prefs.getBoolean("tactil", touchOn);
         opacity = prefs.getInt("opacidad", opacity);
         size = prefs.getInt("tamano", size);
@@ -344,7 +346,7 @@ final class Controls {
                     .append(dragCam[c.ordinal()] ? '1' : '0').append(';');
         }
         SharedPreferences.Editor e = prefs.edit();
-        e.putBoolean("tactil", touchOn).putInt("opacidad", opacity).putInt("tamano", size).putInt("vibracion", vibration)
+        e.putInt("hud_theme", hudTheme).putBoolean("tactil", touchOn).putInt("opacidad", opacity).putInt("tamano", size).putInt("vibracion", vibration)
                 .putBoolean("deslizar", slide).putInt("zona_tactil", touchDeadzone).putBoolean("toque_stick", stickPress)
                 .putInt("zona_mando", padDeadzone).putInt("gatillo", trigger).putInt("stick_derecho", rightAxes)
                 .putBoolean("camera_swipe", cameraSwipe).putInt("swipe_speed", swipeSpeed).putBoolean("grid", grid)
