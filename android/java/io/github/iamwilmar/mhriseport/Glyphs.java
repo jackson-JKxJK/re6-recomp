@@ -101,15 +101,13 @@ final class Glyphs {
     void disc(Canvas c, float cx, float cy, float r, boolean pressed, int alpha, int well, float outline, boolean marks) {
         fill.setColor(fade(0xFF000000, alpha, 0.35f));
         c.drawCircle(cx, cy + r * 0.06f, r * 1.02f, fill);
-        fill.setColor(pressed ? fade(skinLIT, alpha, 0.9f) : fade(well != 0 ? well : skinWELL, alpha, well != 0 ? 0.9f : 0.66f));
+        // Classic controller: dark translucent cap with a single clear blue outline.
+        fill.setColor(pressed ? fade(skinLIT, alpha, 0.95f) : fade(well != 0 ? well : skinWELL, alpha, well != 0 ? 0.9f : 0.82f));
         c.drawCircle(cx, cy, r, fill);
-        shine(c, cx, cy, r, alpha);
+        if (well == 0) shine(c, cx, cy, r, alpha);
         if (outline > 0) {
-            edge.setColor(fade(skinRIM, alpha, pressed ? 0.55f : 0.28f));
-            edge.setStrokeWidth(r * 0.06f * outline);
-            c.drawCircle(cx, cy, r * 1.04f, edge);
             edge.setColor(withAlpha(pressed ? skinGLOW : skinRING, alpha));
-            edge.setStrokeWidth(r * 0.035f * outline);
+            edge.setStrokeWidth(r * 0.055f * outline);
             c.drawCircle(cx, cy, r * 0.98f, edge);
         }
         if (pressed) glow(c, cx, cy, r, alpha);
@@ -173,7 +171,7 @@ final class Glyphs {
             label(c, letter, cx, cy + r * 0.52f, r * 0.36f, ink);
             return;
         }
-        label(c, letter, cx, cy, r * 0.95f, ink);
+        label(c, letter, cx, cy, r * 1.17f, ink);
     }
 
     // Where dragging aims: a faint crosshair with four arrows out of it, and what it does under it
@@ -246,7 +244,7 @@ final class Glyphs {
             label(c, name, tx + side * h * 0.42f, ty, h * 0.36f, inkC);
             return;
         }
-        label(c, name, tx, ty, h * 0.55f, inkC);
+        label(c, name, tx, ty, h * 0.70f, inkC);
     }
 
     // Small round buttons: − and + (their bars), the menu (a gear), L3 and R3 (a stick seen from above, with its name)
@@ -412,6 +410,7 @@ final class Glyphs {
                 c.drawPath(path, ink);
             }
         }
+        // Keep the existing movement range and custom image geometry; only draw a fuller classic cap.
         float knob = r * 0.42f, x = cx + kx * (r - knob * 0.6f), y = cy + ky * (r - knob * 0.6f);
         if (picture != null) {
             if (ownShape) {
@@ -434,7 +433,11 @@ final class Glyphs {
             }
             return;
         }
-        disc(c, x, y, knob, pressed, alpha, plateColor, outline, false);
+        disc(c, x, y, knob, pressed || held, alpha, plateColor, outline, false);
+        if (plateColor == 0) {
+            fill.setColor(fade(held || pressed ? skinLIT : skinARM, alpha, 0.80f));
+            c.drawCircle(x, y, knob * 0.76f, fill);
+        }
         if (held) {  // (a finger on it: its edge brighter)
             edge.setColor(fade(skinGLOW, alpha, 0.8f));
             edge.setStrokeWidth(knob * 0.06f * Math.max(outline, 0.5f));
