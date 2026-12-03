@@ -430,6 +430,11 @@ final class PtBr {
         STRINGS.put("Disable texture descriptor memo", "Desativar cache de seleção de descritores");
         STRINGS.put("Rebuild texture descriptor selection instead of reusing its memo.", "Recalcula a seleção de descritores de textura em vez de reutilizar o cache.");
     }
+    static {
+        STRINGS.put("RE6 HUD theme", "Tema da interface RE6");
+        STRINGS.put("Choose a touch overlay inspired by the original COMS devices. This does not change the game's own HUD.", "Escolha o visual dos controles inspirado nos comunicadores originais. Não altera a interface interna do jogo.");
+        STRINGS.put("Blue / violet", "Azul / violeta");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
