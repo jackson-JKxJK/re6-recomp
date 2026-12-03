@@ -308,6 +308,7 @@ void apply_re6_display(const NnsdkHost& host) {
     printf("[re6] frame rates above 60: %s\n", patch_max_fps(host, *ver) ? "yes (the FPS limit sets the game's MaxFps)" : "no");
     // Base resolution in handheld mode (the settings menu, read at start): 720p is the game's; 540p for weak phones; 900p or 1080p without
     // docked mode (the window's textures are already docked-sized, 1920x1080).
+    const bool native_2608 = NVN_FLAG("resolution_2608x1200");
     uint32_t bw = 1280, bh = 720;
     if (NVN_FLAG("resolution_1080")) bw = 1920, bh = 1080;
     else if (NVN_FLAG("resolution_900")) bw = 1600, bh = 900;
@@ -332,7 +333,13 @@ void apply_re6_display(const NnsdkHost& host) {
         printf("[re6] the console's 16:9 picture (Fullscreen fit is off)\n");
     }
     uint32_t dw = 1920, dh = 1080, hw = bw, hh = bh;
-    if (fit_screen) {
+    if (native_2608) {
+        // Explicit high-resolution mode: use the requested picture size in either console mode.
+        hw = dw = 2608;
+        hh = dh = 1200;
+        bh = 1200;
+        fit_screen = true;
+    } else if (fit_screen) {
         fit(1920, 1080, aspect, &dw, &dh);
         fit(bw, bh, aspect, &hw, &hh);
     }
