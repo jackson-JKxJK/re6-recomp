@@ -316,7 +316,8 @@ struct ProgramStage {
     };
     std::unordered_map<uint64_t, Variant> variants;
     // Traducciones "seguras" de la etapa (safe_variant): por (genéricos de la etapa anterior, nivel, tipos de atributos)
-    std::map<std::tuple<uint64_t, int, uint64_t>, Variant> safe_variants;
+    std::map<std::tuple<uint64_t, int, int>, Variant> alpha_variants;
+    std::map<std::tuple<uint64_t, int, uint64_t, int, int>, Variant> safe_variants;
 };
 
 struct Program {
@@ -427,7 +428,8 @@ int tess_domain(const ProgramStage& control);
 // la decoración NonUniform; 2, además pasada por spirv-opt; 3, además sin operaciones de subgrupo. Ninguna cambia los
 // recursos (el layout es el mismo). previous_stores: el de la variante que se usaba (~0: la etapa tal cual).
 constexpr int kSafeLevels = 3;
-ProgramStage::Variant safe_variant(ProgramStage& stage, uint64_t previous_stores, int level, uint64_t input_types = 0);
+ProgramStage::Variant safe_variant(ProgramStage& stage, uint64_t previous_stores, int level, uint64_t input_types = 0,
+                                   int alpha_func = 0, int alpha_ref = 0);
 // Vertex: el módulo con cada atributo declarado del tipo de su formato (nvnshader::Options::input_types); module a
 // VK_NULL_HANDLE si no se puede traducir.
 ProgramStage::Variant vertex_variant(ProgramStage& stage, uint64_t input_types);
