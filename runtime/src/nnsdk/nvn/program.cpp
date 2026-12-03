@@ -69,7 +69,7 @@ thread_local bool t_cache_only = false, t_cache_missed = false;
 // 3: butterflies by 1..3 in pixel shaders become quad swaps (runtime/eden: EmitShuffleButterfly).
 // 4: Options::warp_barriers.
 // 5: those quad swaps also where the other subgroup operations are off (ARM's driver).
-constexpr uint32_t kKeyVersion = 5;
+constexpr uint32_t kKeyVersion = 6;
 
 // <datos>/spirv.bin: se empieza a leer con el primer programa del juego, bastante antes de su primer draw.
 // <datos>/no_spirv_cache al arrancar: sin fichero (y, en vivo, sin buscar ni guardar: se traduce todo como antes).
@@ -1000,9 +1000,9 @@ int nvn::tess_domain(const ProgramStage& control) {
 }
 
 nvn::ProgramStage::Variant nvn::alpha_variant(ProgramStage& stage, uint64_t previous_stores, int alpha_func, int alpha_ref) {
-    const uint64_t key = 0xA1ull << 56 ^ static_cast<uint64_t>(alpha_func) << 48 ^ static_cast<uint64_t>(alpha_ref) << 40 ^
-                         (previous_stores & 0xFFFFFFFFFFull);
-    if (auto it = stage.variants.find(key); it != stage.variants.end()) return it->second;
+    // Keep all 64 previous-stage output bits, and do not share keys with geometry/vertex variants.
+    const auto key = std::make_tuple(previous_stores, alpha_func, alpha_ref);
+    if (auto it = stage.alpha_variants.find(key); it != stage.alpha_variants.end()) return it->second;
     ProgramStage variant;
     variant.code = stage.code;
     variant.control = stage.control;
@@ -1018,7 +1018,7 @@ nvn::ProgramStage::Variant nvn::alpha_variant(ProgramStage& stage, uint64_t prev
     if (logged++ < 16)
         NVN_LOG("pixel %016llx: alpha test func %d ref %d/255%s\n", static_cast<unsigned long long>(stage.print), alpha_func,
                 alpha_ref, v.module ? "" : " (translation failed)");
-    return stage.variants[key] = v;
+    return stage.alpha_variants[key] = v;
 }
 
 nvn::ProgramStage::Variant nvn::vertex_variant(ProgramStage& stage, uint64_t input_types) {
@@ -1048,8 +1048,9 @@ nvn::ProgramStage::Variant nvn::vertex_variant(ProgramStage& stage, uint64_t inp
     return stage.variants[input_types] = v;
 }
 
-nvn::ProgramStage::Variant nvn::safe_variant(ProgramStage& stage, uint64_t previous_stores, int level, uint64_t input_types) {
-    const auto key = std::make_tuple(previous_stores, level, input_types);
+nvn::ProgramStage::Variant nvn::safe_variant(ProgramStage& stage, uint64_t previous_stores, int level, uint64_t input_types,
+                                             int alpha_func, int alpha_ref) {
+    const auto key = std::make_tuple(previous_stores, level, input_types, alpha_func, alpha_ref);
     if (auto it = stage.safe_variants.find(key); it != stage.safe_variants.end()) return it->second;
     ProgramStage variant;
     variant.code = stage.code;
@@ -1059,7 +1060,7 @@ nvn::ProgramStage::Variant nvn::safe_variant(ProgramStage& stage, uint64_t previ
     variant.count_check = stage.count_check;
     ProgramStage::Variant v;
     // (los mismos recursos que la de siempre, o el layout no valdría: si no, sin variante)
-    if (translate_stage(variant, previous_stores, 0, 0, level, input_types)) {
+    if (translate_stage(variant, previous_stores, 0, 0, level, input_types, alpha_func, alpha_ref)) {
         if (variant.shader.resources.size() == stage.shader.resources.size()) {
             v.module = variant.module;
             v.cache_key = variant.cache_key;
@@ -1249,6 +1250,7 @@ static void release_program_stages(nvn::Program& program) {
         release(stage.module);
         release(stage.stripped_module);
         for (const auto& entry : stage.variants) release(entry.second.module);
+        for (const auto& entry : stage.alpha_variants) release(entry.second.module);
         for (const auto& entry : stage.safe_variants) release(entry.second.module);
     }
     program.stages.clear();
