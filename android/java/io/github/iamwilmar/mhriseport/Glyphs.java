@@ -6,7 +6,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 
-// Classic touch controls with RE6-inspired colors: round sticks, simple borders and readable letters.
+// Minimal classic touch controls with RE6-inspired colors, thin borders and readable letters.
 // Original procedural artwork; no external textures or fonts.
 // alpha (0..255) is the whole control's opacity; custom shapes, images and hit regions are unchanged.
 final class Glyphs {
@@ -37,7 +37,6 @@ final class Glyphs {
         skinINK=p[0]; skinRING=p[1]; skinRIM=p[2]; skinWELL=p[3]; skinLIT=p[4]; skinGLOW=p[5];
         skinARM=p[6]; skinARM_LIT=p[7]; skinSHINE=p[8]; skinBIO=p[9]; skinSTEEL=p[10];
     }
-    private final RectF bodyBounds = new RectF();
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -95,65 +94,27 @@ final class Glyphs {
         c.drawPath(path, ink);
     }
 
-    // The round body: a soft shadow, the glass well, its light on top, the bright edge and the halo round it; pressed,
-    // the well lit blue and the halo stronger. well: a colour of the player's for the well (0: the glass); outline: the
-    // edge's width (0: none); marks: four small ticks on the edge (the larger round controls)
+    // Minimal overlay: one translucent surface and one thin outline; no halo or shine.
     void disc(Canvas c, float cx, float cy, float r, boolean pressed, int alpha, int well, float outline, boolean marks) {
-        fill.setColor(fade(0xFF000000, alpha, 0.35f));
-        c.drawCircle(cx, cy + r * 0.06f, r * 1.02f, fill);
-        // Classic controller: dark translucent cap with a single clear blue outline.
-        fill.setColor(pressed ? fade(skinLIT, alpha, 0.95f) : fade(well != 0 ? well : skinWELL, alpha, well != 0 ? 0.9f : 0.82f));
+        fill.setColor(pressed ? fade(skinLIT, alpha, 0.68f)
+                : fade(well != 0 ? well : skinWELL, alpha, well != 0 ? 0.85f : 0.28f));
         c.drawCircle(cx, cy, r, fill);
-        if (well == 0) shine(c, cx, cy, r, alpha);
         if (outline > 0) {
-            edge.setColor(withAlpha(pressed ? skinGLOW : skinRING, alpha));
-            edge.setStrokeWidth(r * 0.055f * outline);
+            edge.setColor(fade(pressed ? skinGLOW : skinRING, alpha, pressed ? 1f : 0.74f));
+            edge.setStrokeWidth(Math.max(0.8f, r * 0.025f) * outline);
             c.drawCircle(cx, cy, r * 0.98f, edge);
         }
-        if (pressed) glow(c, cx, cy, r, alpha);
     }
 
-    // The soft light across the top of a round control: a thin crescent
-    private void shine(Canvas c, float cx, float cy, float r, int alpha) {
-        edge.setColor(fade(skinSHINE, alpha, 0.16f));
-        edge.setStrokeWidth(r * 0.035f);
-        box.set(cx - r * 0.82f, cy - r * 0.82f, cx + r * 0.82f, cy + r * 0.82f);
-        c.drawArc(box, 200, 80, false, edge);
-    }
-
-    private void glow(Canvas c, float cx, float cy, float r, int alpha) {
-        edge.setColor(fade(skinGLOW, alpha, 0.30f));
-        edge.setStrokeWidth(r * 0.07f);
-        c.drawCircle(cx, cy, r * 1.04f, edge);
-    }
-
-    // The same body for any outline (a rounded rectangle, a trigger): path is the shape, k its "radius" for the widths
     private void body(Canvas c, Path shape, float k, boolean pressed, int alpha, int well, float outline) {
-        c.save();
-        c.translate(0, k * 0.07f);
-        fill.setColor(fade(0xFF000000, alpha, 0.35f));
-        c.drawPath(shape, fill);
-        c.restore();
-        fill.setColor(pressed ? fade(skinLIT, alpha, 0.9f) : fade(well != 0 ? well : skinWELL, alpha, well != 0 ? 0.9f : 0.66f));
+        fill.setColor(pressed ? fade(skinLIT, alpha, 0.68f)
+                : fade(well != 0 ? well : skinWELL, alpha, well != 0 ? 0.85f : 0.28f));
         c.drawPath(shape, fill);
         if (outline > 0) {
-            edge.setColor(fade(skinRIM, alpha, pressed ? 0.55f : 0.28f));
-            edge.setStrokeWidth(k * 0.12f * outline);
-            c.drawPath(shape, edge);
-            edge.setColor(withAlpha(pressed ? skinGLOW : skinRING, alpha));
-            edge.setStrokeWidth(k * 0.05f * outline);
+            edge.setColor(fade(pressed ? skinGLOW : skinRING, alpha, pressed ? 1f : 0.74f));
+            edge.setStrokeWidth(Math.max(0.8f, k * 0.035f) * outline);
             c.drawPath(shape, edge);
         }
-        // (the light along the top: the shape's upper edge, faint, inside)
-        RectF b = bodyBounds;
-        shape.computeBounds(b, true);
-        c.save();
-        c.clipPath(shape);
-        edge.setColor(fade(skinSHINE, alpha, 0.16f));
-        edge.setStrokeWidth(k * 0.08f);
-        float in = k * 0.22f;
-        c.drawLine(b.left + in * 1.5f, b.top + in, b.right - in * 1.5f, b.top + in, edge);
-        c.restore();
     }
 
     // The function icon (Controls.ICONS, 0: none) the next face / shoulder / combo draws, faintly (30 % see-through),
@@ -171,7 +132,7 @@ final class Glyphs {
             label(c, letter, cx, cy + r * 0.52f, r * 0.36f, ink);
             return;
         }
-        label(c, letter, cx, cy, r * 1.17f, ink);
+        label(c, letter, cx, cy, r * 0.92f, ink);
     }
 
     // Where dragging aims: a faint crosshair with four arrows out of it, and what it does under it
@@ -244,7 +205,7 @@ final class Glyphs {
             label(c, name, tx + side * h * 0.42f, ty, h * 0.36f, inkC);
             return;
         }
-        label(c, name, tx, ty, h * 0.70f, inkC);
+        label(c, name, tx, ty, h * 0.58f, inkC);
     }
 
     // Small round buttons: − and + (their bars), the menu (a gear), L3 and R3 (a stick seen from above, with its name)
@@ -330,7 +291,7 @@ final class Glyphs {
             c.drawBitmap(picture, null, box, imagePaint);
             c.restore();
         } else {
-            ink.setColor(fade(skinARM, alpha, 0.55f));
+            ink.setColor(fade(skinARM, alpha, 0.30f));
             c.drawPath(path, ink);
         }
         fill.setColor(fade(skinARM_LIT, picture != null ? alpha / 2 : alpha, 0.85f));  // (the arms pressed)
@@ -338,9 +299,8 @@ final class Glyphs {
         if ((dirs & 2) != 0) { box.set(cx - hw, cy + hw, cx + hw, cy + len); c.drawRect(box, fill); }
         if ((dirs & 4) != 0) { box.set(cx - len, cy - hw, cx - hw, cy + hw); c.drawRect(box, fill); }
         if ((dirs & 8) != 0) { box.set(cx + hw, cy - hw, cx + len, cy + hw); c.drawRect(box, fill); }
-        if (dirs != 0) glow(c, cx, cy, half, alpha / 2);
         if (picture != null) return;  // (the picture has its own arrows, or none)
-        diamond(c, cx, cy, hw * 0.34f, fade(skinINK, alpha, 0.85f));
+        diamond(c, cx, cy, hw * 0.20f, fade(skinINK, alpha, 0.55f));
         for (int d = 0; d < 4; d++) {
             boolean lit = (dirs & (1 << d)) != 0;
             float sx = d == 2 ? -1 : d == 3 ? 1 : 0, sy = d == 0 ? -1 : d == 1 ? 1 : 0;
@@ -381,34 +341,13 @@ final class Glyphs {
                int shape, int plateColor, float outline, android.graphics.Bitmap picture, boolean ownShape) {
         float round = shape <= 1 ? r : shape == 2 ? r * 0.38f : r * 0.08f;
         box.set(cx - r, cy - r, cx + r, cy + r);
-        // (the base: faint dark glass, a bright blue ring with its halo, small arrows at the four directions)
-        fill.setColor(plateColor != 0 ? fade(plateColor, alpha, 0.7f) : fade(skinWELL, alpha, held ? 0.5f : 0.32f));
+        // One outer ring; preserve the user's shape and opacity controls.
+        fill.setColor(plateColor != 0 ? fade(plateColor, alpha, 0.7f) : fade(skinWELL, alpha, held ? 0.22f : 0.12f));
         c.drawRoundRect(box, round, round, fill);
         if (outline > 0) {
-            edge.setColor(fade(skinRIM, alpha, held ? 0.5f : 0.25f));
-            edge.setStrokeWidth(r * 0.05f * outline);
+            edge.setColor(fade(held ? skinGLOW : skinRING, alpha, held ? 0.90f : 0.60f));
+            edge.setStrokeWidth(Math.max(0.8f, r * 0.018f) * outline);
             c.drawRoundRect(box, round, round, edge);
-            edge.setColor(withAlpha(skinRING, alpha));
-            edge.setStrokeWidth(r * 0.03f * outline);
-            float in = r * 0.02f;
-            box.set(cx - r + in, cy - r + in, cx + r - in, cy + r - in);
-            c.drawRoundRect(box, Math.max(0, round - in), Math.max(0, round - in), edge);
-            edge.setColor(fade(skinRING, alpha, 0.3f));
-            edge.setStrokeWidth(r * 0.015f * outline);
-            float in2 = r * 0.18f;
-            box.set(cx - r + in2, cy - r + in2, cx + r - in2, cy + r - in2);
-            c.drawRoundRect(box, Math.max(0, round - in2), Math.max(0, round - in2), edge);
-            ink.setColor(fade(skinRING, alpha, 0.5f));
-            for (int i = 0; i < 4; i++) {  // (the four directions)
-                float sx = i == 0 ? 1 : i == 2 ? -1 : 0, sy = i == 1 ? 1 : i == 3 ? -1 : 0;
-                float at = r * 0.9f, s2 = r * 0.055f, bx = at - s2 * 1.4f;
-                path.reset();
-                path.moveTo(cx + sx * at, cy + sy * at);
-                path.lineTo(cx + sx * bx + sy * s2, cy + sy * bx + sx * s2);
-                path.lineTo(cx + sx * bx - sy * s2, cy + sy * bx - sx * s2);
-                path.close();
-                c.drawPath(path, ink);
-            }
         }
         // Keep the existing movement range and custom image geometry; only draw a fuller classic cap.
         float knob = r * 0.42f, x = cx + kx * (r - knob * 0.6f), y = cy + ky * (r - knob * 0.6f);
@@ -434,15 +373,6 @@ final class Glyphs {
             return;
         }
         disc(c, x, y, knob, pressed || held, alpha, plateColor, outline, false);
-        if (plateColor == 0) {
-            fill.setColor(fade(held || pressed ? skinLIT : skinARM, alpha, 0.80f));
-            c.drawCircle(x, y, knob * 0.76f, fill);
-        }
-        if (held) {  // (a finger on it: its edge brighter)
-            edge.setColor(fade(skinGLOW, alpha, 0.8f));
-            edge.setStrokeWidth(knob * 0.06f * Math.max(outline, 0.5f));
-            c.drawCircle(x, y, knob * 0.98f, edge);
-        }
     }
 
     // A button with the look chosen in the layout editor: shape 1 a circle, 2 a rounded square, 3 a square; an icon
@@ -493,7 +423,7 @@ final class Glyphs {
         } else if (text == null) {  // (the menu: its gear)
             gear(c, cx, cy, r * 0.56f, color, pressed ? skinLIT : plateColor != 0 ? plateColor : skinWELL, alpha);
         } else {
-            float size = r * (text.length() <= 2 ? 0.95f : text.length() <= 4 ? 0.62f : text.length() <= 7 ? 0.44f : 0.32f);
+            float size = r * (text.length() <= 2 ? 0.85f : text.length() <= 4 ? 0.58f : text.length() <= 7 ? 0.44f : 0.32f);
             label(c, text, cx, cy, size, color);
         }
         if (hold) {  // (tap to hold: a small dot at the top right)
