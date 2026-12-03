@@ -163,7 +163,7 @@ final class Controls {
     boolean holdToHide = true;          // a long press on an empty spot hides / shows the touch controls
     boolean floatStick = true;  // the left stick appears where the thumb lands in the lower left (FLOAT_*)
     int aimSpeed = 70;          // %: camera swipe speed while aiming (ZL held), of swipeSpeed
-    boolean funcIcons = true;   // each button's function in RE6 as a faint icon on it (functionIcon)
+    boolean funcIcons = false;   // each button's function in RE6 as a faint icon on it (functionIcon)
     boolean aimHint = false;    // a faint mark where dragging aims (AIM_HINT_*): off, it covers the game (the user's call)
     final float[][] place = new float[Ctl.values().length][3];
     final boolean[] shown = new boolean[Ctl.values().length];
@@ -226,7 +226,8 @@ final class Controls {
             hold[Ctl.ZL.ordinal()] = dragCam[Ctl.ZL.ordinal()] = true;  // (a tap keeps aiming; press and drag aims)
             dragCam[Ctl.ZR.ordinal()] = true;                            // (fire and follow the target)
             if (combo[0] == 0 || combo[0] == (ZL | ZR)) combo[0] = ZL | ZR;  // quick shot (an added button of the player's stays)
-            floatStick = funcIcons = true;
+            floatStick = true;
+            funcIcons = false;
             aimHint = false;
         }
     }
@@ -276,7 +277,8 @@ final class Controls {
         holdToHide = prefs.getBoolean("hold_to_hide", holdToHide);
         floatStick = prefs.getBoolean("float_stick", floatStick);
         aimSpeed = prefs.getInt("aim_speed", aimSpeed);
-        funcIcons = prefs.getBoolean("func_icons", funcIcons);
+        // Upgrade old layouts to large classic letters once; the existing toggle can restore icons.
+        funcIcons = prefs.getBoolean("classic_labels_v2", false) && prefs.getBoolean("func_icons", false);
         aimHint = prefs.getBoolean("aim_hint", aimHint);
         padDeadzone = prefs.getInt("zona_mando", padDeadzone);
         trigger = prefs.getInt("gatillo", trigger);
@@ -352,7 +354,7 @@ final class Controls {
                 .putBoolean("camera_swipe", cameraSwipe).putInt("swipe_speed", swipeSpeed).putBoolean("grid", grid)
                 .putBoolean("hide_with_controller", hideWithController).putBoolean("hold_to_hide", holdToHide)
                 .putBoolean("float_stick", floatStick).putInt("aim_speed", aimSpeed).putBoolean("func_icons", funcIcons)
-                .putBoolean("aim_hint", aimHint)
+                .putBoolean("aim_hint", aimHint).putBoolean("classic_labels_v2", true)
                 .putString("disposicion", layout.toString()).putInt("layout_version", 2);
         for (int i = 0; i < COMBOS; i++)
             e.putLong("combo" + i, combo[i]).putLong("combo_mando" + i, comboPad[i]).putInt("combo_key" + i, comboKey[i]);
