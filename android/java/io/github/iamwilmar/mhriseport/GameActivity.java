@@ -295,9 +295,9 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
 
     @Override
     public void controlsHiddenByHold(boolean hidden) {
-        Toast.makeText(this, SettingsMenu.usesChinese(this)
-                        ? (hidden ? "触屏按键已隐藏：长按空白处可重新显示" : "触屏按键已显示")
-                        : (hidden ? "Touch controls hidden: long-press an empty spot to show them" : "Touch controls shown"),
+        Toast.makeText(this, SettingsMenu.localize(this,
+                        hidden ? "Touch controls hidden: long-press an empty spot to show them" : "Touch controls shown",
+                        hidden ? "触屏按键已隐藏：长按空白处可重新显示" : "触屏按键已显示"),
                 Toast.LENGTH_SHORT).show();
     }
 
@@ -482,7 +482,7 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
                         String pick = chinese && two.length > 1 ? two[1] : two[0];
                         if (pick.isEmpty()) continue;
                         if (text.length() > 0) text.append('\n');
-                        text.append(pick);
+                        text.append(SettingsMenu.localizeEnglish(GameActivity.this, pick));
                     }
                 } catch (java.io.IOException ignored) {
                     // (being written: next time)
