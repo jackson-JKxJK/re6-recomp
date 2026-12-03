@@ -1,8 +1,10 @@
 # Developer notes
 
-What the port is made of, and what we learned getting Monster Hunter Rise to run on Android phones. The main
+What the port is made of. The historical Monster Hunter Rise notes document the inherited compatibility layer, not RE6-specific addresses or settings. The main
 [README](../README.md) covers installation and first launch. The [settings reference](settings.md) lists runtime switches.
 
+- [RE6 Opt Test (Português)](re6-opt-test.md): experimental settings and test procedure.
+- [Original MH Rise port](https://github.com/IamWilmar/mhrise-recomp): upstream project and historical context.
 - [How the port works](architecture.md): the loader, the SDK layer, NVN on Vulkan, memory, shaders, presenting.
 - [Monster Hunter Rise, as the port sees it](mh-rise.md): how the game renders, the engine objects and addresses the port
   touches, and the game's own settings.
