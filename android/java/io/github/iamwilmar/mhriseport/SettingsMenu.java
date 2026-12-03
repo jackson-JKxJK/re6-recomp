@@ -1095,6 +1095,9 @@ final class SettingsMenu {
                         + "the detailed log. Turn it on, play a minute, and send the report.", "每 10 秒将 CPU 耗时分布写入日志的「perfil」行。开启后游玩一分钟再保存报告即可。"),
                 "perf_stats", false);
         header(tr("Bug report", "问题报告"));
+        flag(tr("Compile pipelines synchronously", "同步编译管线"),
+                tr("Diagnostic: wait for graphics pipelines instead of skipping draws while they compile. May cause initial stutter.", "诊断：等待图形管线编译，避免暂时跳过绘制。首次可能卡顿。"),
+                "no_async_pipelines", false);
         note(tr("For testers: stand where the problem shows, tap Capture this frame, wait a few seconds, then Save the "
                 + "report and send the zip from your Download folder.", "在能看到问题的位置点「捕获当前帧」，稍等几秒，再保存报告。压缩包位于下载目录。") + (reportStatus != null ? "\n" + reportStatus : ""));
         action(tr("Capture this frame", "捕获当前帧"),
