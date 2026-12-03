@@ -7835,6 +7835,18 @@ VkPipeline Executor::pipeline(const cmd::Draw& d, VkRenderPass rp, Layout& l, ui
                 stages += std::string(" ") + nvnshader::stage_name(static_cast<Stage>(k)) + b;
                 snprintf(b, sizeof b, "%016llx_%s", (unsigned long long)ps.print, nvnshader::stage_name(static_cast<Stage>(k)));
                 dump_rejected_spirv(b, ps.shader.spirv);
+                // The base shader is not always the module passed to vkCreateGraphicsPipelines.
+                const auto& variant_key = rec.module[k];
+                if ((variant_key.a | variant_key.b) && !(variant_key == ps.cache_key)) {
+                    nvnshader::Translated actual;
+                    if (spirv_cache::global().find(variant_key, actual)) {
+                        char variant_name[112];
+                        snprintf(variant_name, sizeof variant_name, "%016llx_%s_%016llx_%016llx",
+                                 static_cast<unsigned long long>(ps.print), nvnshader::stage_name(static_cast<Stage>(k)),
+                                 static_cast<unsigned long long>(variant_key.a), static_cast<unsigned long long>(variant_key.b));
+                        dump_rejected_spirv(variant_name, actual.spirv);
+                    }
+                }
             }
         NVN_LOG("vkCreateGraphicsPipelines: %s (%d), primitiva %d, etapas:%s;%s%s\n", vk_result_name(r), static_cast<int>(r),
                 d.primitive, stages.c_str(), attrib_formats(key, inputs).c_str(),
