@@ -453,6 +453,10 @@ final class PtBr {
         STRINGS.put("Adreno 840: test no LRZ first. Restart and compare the same scene before trying system memory rendering.", "Adreno 840: teste primeiro sem LRZ. Reinicie e compare a mesma cena antes de tentar a renderização na memória do sistema.");
         STRINGS.put("Use the base game's ExeFS and RomFS, or both from the 1.0.2 update (the RomFS with the update applied).\n\nSetup searches the folder you choose and its subfolders. Keep each DLC’s title ID in its folder name.\n\nSaves and settings are configured automatically.", "Use o ExeFS e RomFS do jogo base ou ambos da atualização 1.0.2 (com a atualização aplicada ao RomFS).\n\nO aplicativo verifica a pasta selecionada e suas subpastas. Mantenha o ID de cada DLC no nome da pasta.\n\nSaves e configurações são definidos automaticamente.");
     }
+    static {
+        STRINGS.put("Compile pipelines synchronously", "Compilar pipelines de forma síncrona");
+        STRINGS.put("Diagnostic: wait for graphics pipelines instead of skipping draws while they compile. May cause initial stutter.", "Diagnóstico: aguarda a compilação das pipelines gráficas em vez de ignorar desenhos. Pode causar travamentos breves no início.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
