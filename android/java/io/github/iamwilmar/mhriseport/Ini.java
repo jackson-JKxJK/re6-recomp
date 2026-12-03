@@ -60,6 +60,27 @@ final class Ini {
         save();
     }
 
+    // A/B compatibility profile for RE6 black flashing surfaces. Existing runtime switches;
+    // no shader binaries or game data are modified. Leave alpha tests and depth bias enabled.
+    void applyTextureStability(boolean force, boolean conservativeTiles) {
+        if (folder == null) return;
+        load();
+        if (!force && values.containsKey("opt_texture_initialized")) return;
+        for (String key : new String[]{"fast_textures", "print_every_2", "fast_depth", "tight_barriers",
+                "tight_barriers_pass", "barrier_bits", "no_split_overlays", "no_depth_bias", "no_alpha_test"}) {
+            values.put(key, "0");
+        }
+        values.put("no_lazy_textures", "1");
+        values.put("no_bindless_memo", "1");
+        if (conservativeTiles) {
+            values.put("no_store_ops", "1");
+            values.put("no_area", "1");
+            values.put("no_deferred_clear", "1");
+        }
+        values.put("opt_texture_initialized", "1");
+        save();
+    }
+
     String get(String name) {
         return values.get(name);
     }
