@@ -15,7 +15,7 @@ import java.util.Map;
 // name, so a folder from before keeps its settings; changing a setting here moves it into the ini and drops its file.
 final class Ini {
     static final String NAME = "mhr.ini";
-    private static final String HEADER = "# MH Rise port settings, written by the settings menu. name = value; 1 is on.";
+    private static final String HEADER = "# RE6 port settings, written by the settings menu. name = value; 1 is on.";
 
     private final File folder;
     private final LinkedHashMap<String, String> values = new LinkedHashMap<>();
@@ -40,6 +40,24 @@ final class Ini {
         } catch (IOException ignored) {
             // (not there yet)
         }
+    }
+
+    // First launch of this experimental edition: preserve an explicit existing choice.
+    void applyOptDisplayDefaults() {
+        if (folder == null) return;
+        load();
+        if (values.containsKey("opt_display_initialized")) return;
+        boolean selected = false;
+        for (String key : new String[]{"resolution_360", "resolution_540", "resolution_900", "resolution_1080", "resolution_2608x1200"})
+            selected |= on(key) || values.containsKey(key);
+        if (!selected) values.put("resolution_2608x1200", "1");
+        boolean aspectSelected = false;
+        for (String key : new String[]{"aspect_4_3", "aspect_21_9", "aspect_16_10", "aspect_stretch", "aspect_fit"})
+            aspectSelected |= on(key) || values.containsKey(key);
+        if (!aspectSelected) values.put("aspect_fit", "1");
+        if (!values.containsKey("cutout")) values.put("cutout", "1");
+        values.put("opt_display_initialized", "1");
+        save();
     }
 
     String get(String name) {
