@@ -44,8 +44,23 @@ final class BugReport {
             File out = new File(ZIP);
             String result;
             try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(out))) {
-                for (String name : new String[] {"log.txt", Ini.NAME, "game_settings.txt", "rutas.txt"})
+                for (String name : new String[] {"log.txt", Ini.NAME, "game_settings.txt", "gpu.txt", "crash.txt"})
                     if (folder != null) add(zip, new File(folder, name), name);
+                // Driver-rejected shader modules are essential for graphics diagnosis.
+                // Do not include game dumps, saves, or unbounded directories.
+                if (folder != null) {
+                    File[] rejected = new File(folder, "pipelines_fallidas").listFiles();
+                    long total = 0;
+                    if (rejected != null) {
+                        java.util.Arrays.sort(rejected, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+                        for (File f : rejected) {
+                            if (!f.isFile() || !f.getName().endsWith(".spv") || f.length() > 8L * 1024 * 1024) continue;
+                            if (total + f.length() > 32L * 1024 * 1024) break;
+                            add(zip, f, "pipelines_fallidas/" + f.getName());
+                            total += f.length();
+                        }
+                    }
+                }
                 File[] dumps = new File(DUMPS).listFiles();
                 if (dumps != null)
                     for (File f : dumps)
