@@ -1162,6 +1162,7 @@ final class TouchPad extends View {
     }
 
     private void draw(Canvas c, Ctl ctl, int a) {
+        // Classic mode keeps letter labels visible; custom icons and pictures remain user-controlled.
         glyphs.hint = cfg.funcIcons ? Controls.functionIcon(ctl, ctl.combo() ? cfg.combo[ctl.comboIndex()] : 0) : 0;
         try {
             drawControl(c, ctl, a);
