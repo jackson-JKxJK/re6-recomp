@@ -1103,6 +1103,7 @@ final class TouchPad extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        glyphs.setTheme(cfg.hudTheme);
         if (dirtyGlyphs == -1L) syncAppearance(null);
         int alpha = Math.round(255 * cfg.opacity / 100f);
         if (editing && cfg.grid) {  // (faint lines, a stronger one every fifth)
