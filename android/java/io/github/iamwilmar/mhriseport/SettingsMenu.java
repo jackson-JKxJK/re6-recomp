@@ -1181,6 +1181,7 @@ final class SettingsMenu {
                 + "read them: Turnip (TU_DEBUG, FD_DEV_FEATURES) and PanVK (PANVK_DEBUG). The phone's own drivers "
                 + "ignore them.", "按 NAME=value 格式设置，下次驱动启动前生效。Mesa 驱动支持 TU_DEBUG、FD_DEV_FEATURES 或 PANVK_DEBUG 等变量，设备原厂驱动通常忽略。"));
         if (turnip(activity)) {  // (Turnip's own variables, only while a Turnip driver is the one chosen)
+            note(tr("Adreno 840: test no LRZ first. Restart and compare the same scene before trying system memory rendering.", "Adreno 840：先关闭 LRZ。重启并比较同一场景，再尝试系统内存渲染。"));
             envToken(tr("Turnip: no LRZ", "Turnip：禁用 LRZ"), tr("TU_DEBUG=nolrz. Turns off Turnip's low-resolution depth test, which culls whole "
                     + "blocks of the screen. Try it if blocks of the picture flash black.", "TU_DEBUG=nolrz。关闭按块剔除的低分辨率深度测试，可用于排查画面局部黑闪。"), "TU_DEBUG", "nolrz");
             envToken(tr("Turnip: system memory rendering", "Turnip：系统内存渲染"), tr("TU_DEBUG=sysmem. Draws straight to memory instead of in the "
