@@ -6,8 +6,8 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 
-// RE6-inspired tactical HUD. Original procedural art: gunmetal, cold cyan/violet segmented rings,
-// inset instrument marks and high contrast condensed lettering. No bitmaps, shaders or external font assets.
+// Classic touch controls with RE6-inspired colors: round sticks, simple borders and readable letters.
+// Original procedural artwork; no external textures or fonts.
 // alpha (0..255) is the whole control's opacity; custom shapes, images and hit regions are unchanged.
 final class Glyphs {
     // The layout editor's bar: PANEL its background, EDGE / ACCENT its outline and highlights, TEXT, DARK_TEXT
@@ -20,7 +20,7 @@ final class Glyphs {
     // Original adaptations of RE6 COMS devices; choose per overlay, never change game HUD or touch geometry.
     // Slots: DSO (Leon), BSAA (Chris), Edonia (Jake), cube communicator (Ada), previous blue/violet theme.
     private static final int[][] PALETTES = {
-        {0xFFF1F4F3,0xFFB4C6CA,0xFF45565D,0xFF101517,0xFF263E4A,0xFFE4F8FF,0xFF20292B,0xFF4E7382,0xFFE2E9E8,0xFF66ACD1,0xFF75898B},
+        {0xFFF2F5F8,0xFF6B9FC8,0xFF30495E,0xFF101820,0xFF254761,0xFFB9E4FF,0xFF151F29,0xFF35638A,0xFFD5E5F3,0xFF66ACD1,0xFF75898B},
         {0xFFE6F6EF,0xFF5BC8B8,0xFF28695E,0xFF0E2221,0xFF265D50,0xFFC5FFE3,0xFF18342F,0xFF408C74,0xFFBDEBD3,0xFFD1E883,0xFF528B80},
         {0xFFECF5CE,0xFFABC96B,0xFF536331,0xFF171D13,0xFF41542A,0xFFECFFAC,0xFF2B3521,0xFF759B41,0xFFD7E5AA,0xFFB9DF72,0xFF75834C},
         {0xFFE0F7FF,0xFF54CAE8,0xFF235C80,0xFF10222C,0xFF20546B,0xFFB7F7FF,0xFF183645,0xFF357F9D,0xFFC4F4FF,0xFF3FD7D9,0xFF4D8AA6},
@@ -37,7 +37,6 @@ final class Glyphs {
         skinINK=p[0]; skinRING=p[1]; skinRIM=p[2]; skinWELL=p[3]; skinLIT=p[4]; skinGLOW=p[5];
         skinARM=p[6]; skinARM_LIT=p[7]; skinSHINE=p[8]; skinBIO=p[9]; skinSTEEL=p[10];
     }
-    private final RectF detailBox = new RectF();
     private final RectF bodyBounds = new RectF();
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -56,8 +55,7 @@ final class Glyphs {
         ink.setStrokeCap(Paint.Cap.ROUND);
         ink.setStrokeJoin(Paint.Join.ROUND);
         text.setTextAlign(Paint.Align.CENTER);
-        text.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        text.setTextScaleX(0.96f);
+        text.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
     }
 
     private static int withAlpha(int color, int alpha) {
@@ -105,88 +103,30 @@ final class Glyphs {
         c.drawCircle(cx, cy + r * 0.06f, r * 1.02f, fill);
         fill.setColor(pressed ? fade(skinLIT, alpha, 0.9f) : fade(well != 0 ? well : skinWELL, alpha, well != 0 ? 0.9f : 0.66f));
         c.drawCircle(cx, cy, r, fill);
-        if (well == 0) shine(c, cx, cy, r, alpha);
+        shine(c, cx, cy, r, alpha);
         if (outline > 0) {
             edge.setColor(fade(skinRIM, alpha, pressed ? 0.55f : 0.28f));
-            edge.setStrokeWidth(r * 0.09f * outline);
+            edge.setStrokeWidth(r * 0.06f * outline);
             c.drawCircle(cx, cy, r * 1.04f, edge);
             edge.setColor(withAlpha(pressed ? skinGLOW : skinRING, alpha));
-            edge.setStrokeWidth(r * 0.045f * outline);
+            edge.setStrokeWidth(r * 0.035f * outline);
             c.drawCircle(cx, cy, r * 0.98f, edge);
-            tacticalRing(c, cx, cy, r, alpha, pressed, outline, marks);
-            if (marks)
-                for (int i = 0; i < 4; i++) {  // (short ticks at the diagonals, on the edge)
-                    double an = Math.PI * 0.25 + i * Math.PI * 0.5;
-                    float ca = (float) Math.cos(an), sa = (float) Math.sin(an);
-                    edge.setStrokeWidth(r * 0.05f * outline);
-                    edge.setColor(fade(skinSHINE, alpha, 0.55f));
-                    c.drawLine(cx + ca * r * 0.88f, cy + sa * r * 0.88f, cx + ca * r * 0.98f, cy + sa * r * 0.98f, edge);
-                }
         }
         if (pressed) glow(c, cx, cy, r, alpha);
     }
 
-    // Broken instrument arcs: no blur, bitmap allocation or extra offscreen layer.
-    private void tacticalRing(Canvas c, float cx, float cy, float r, int alpha, boolean active,
-                              float outline, boolean large) {
-        float rr = r * 0.87f;
-        detailBox.set(cx - rr, cy - rr, cx + rr, cy + rr);
-        edge.setStrokeWidth(r * 0.022f * outline);
-        edge.setColor(fade(skinSTEEL, alpha, 0.72f));
-        c.drawCircle(cx, cy, rr, edge);
-        edge.setStrokeWidth(r * 0.045f * outline);
-        edge.setColor(fade(active ? skinGLOW : skinRING, alpha, active ? 0.95f : 0.72f));
-        if (theme == 0 || theme == 2) {
-            // Handheld COMS: discrete status cells, not the generic luminous ring.
-            for (int j = 0; j < 6; j++) {
-                c.drawArc(detailBox, 204 + j * 12, 8, false, edge);
-                c.drawArc(detailBox, 24 + j * 12, 8, false, edge);
-            }
-        } else {
-            c.drawArc(detailBox, 202, 58, false, edge);
-            c.drawArc(detailBox, 22, 58, false, edge);
-        }
-        edge.setColor(fade(skinBIO, alpha, active ? 0.9f : 0.62f));
-        c.drawArc(detailBox, 112, large ? 28 : 20, false, edge);
-        c.drawArc(detailBox, 292, large ? 28 : 20, false, edge);
-    }
-
-    // The moving stick cap: inset hexagonal instrument plate, with a center mark.
-    private void tacticalCap(Canvas c, float x, float y, float r, int alpha, boolean active, float outline) {
-        path.reset();
-        int sides = theme == 0 || theme == 2 || theme == 3 ? 4 : 6;
-        for (int i = 0; i < sides; ++i) {
-            double a = Math.PI * 2 / sides * i - (sides == 4 ? Math.PI / 4 : Math.PI / 2);
-            float xx = x + (float)Math.cos(a) * r * 0.60f;
-            float yy = y + (float)Math.sin(a) * r * 0.60f;
-            if (i == 0) path.moveTo(xx, yy); else path.lineTo(xx, yy);
-        }
-        path.close();
-        fill.setColor(fade(active ? skinLIT : skinARM, alpha, 0.50f));
-        c.drawPath(path, fill);
-        if (outline > 0) {
-            edge.setColor(fade(active ? skinGLOW : skinSTEEL, alpha, 0.85f));
-            edge.setStrokeWidth(r * 0.045f * outline);
-            c.drawPath(path, edge);
-        }
-        diamond(c, x, y, r * 0.13f, fade(active ? skinGLOW : skinBIO, alpha, 0.9f));
-    }
-
     // The soft light across the top of a round control: a thin crescent
     private void shine(Canvas c, float cx, float cy, float r, int alpha) {
-        edge.setColor(fade(skinSHINE, alpha, 0.22f));
-        edge.setStrokeWidth(r * 0.06f);
+        edge.setColor(fade(skinSHINE, alpha, 0.16f));
+        edge.setStrokeWidth(r * 0.035f);
         box.set(cx - r * 0.82f, cy - r * 0.82f, cx + r * 0.82f, cy + r * 0.82f);
         c.drawArc(box, 200, 80, false, edge);
     }
 
     private void glow(Canvas c, float cx, float cy, float r, int alpha) {
-        edge.setColor(fade(skinGLOW, alpha, 0.6f));
+        edge.setColor(fade(skinGLOW, alpha, 0.30f));
         edge.setStrokeWidth(r * 0.07f);
-        c.drawCircle(cx, cy, r * 1.1f, edge);
-        edge.setColor(fade(skinGLOW, alpha, 0.2f));
-        edge.setStrokeWidth(r * 0.08f);
-        c.drawCircle(cx, cy, r * 1.2f, edge);
+        c.drawCircle(cx, cy, r * 1.04f, edge);
     }
 
     // The same body for any outline (a rounded rectangle, a trigger): path is the shape, k its "radius" for the widths
@@ -215,13 +155,6 @@ final class Glyphs {
         edge.setStrokeWidth(k * 0.08f);
         float in = k * 0.22f;
         c.drawLine(b.left + in * 1.5f, b.top + in, b.right - in * 1.5f, b.top + in, edge);
-        if (outline > 0) {
-            edge.setStrokeWidth(k * 0.045f * outline);
-            edge.setColor(fade(pressed ? skinGLOW : skinBIO, alpha, 0.8f));
-            float span = Math.min(k * 0.45f, b.width() * 0.12f);
-            c.drawLine(b.left + in, b.bottom - in, b.left + in + span, b.bottom - in, edge);
-            c.drawLine(b.right - in - span, b.bottom - in, b.right - in, b.bottom - in, edge);
-        }
         c.restore();
     }
 
@@ -455,7 +388,7 @@ final class Glyphs {
         c.drawRoundRect(box, round, round, fill);
         if (outline > 0) {
             edge.setColor(fade(skinRIM, alpha, held ? 0.5f : 0.25f));
-            edge.setStrokeWidth(r * 0.08f * outline);
+            edge.setStrokeWidth(r * 0.05f * outline);
             c.drawRoundRect(box, round, round, edge);
             edge.setColor(withAlpha(skinRING, alpha));
             edge.setStrokeWidth(r * 0.03f * outline);
@@ -464,21 +397,10 @@ final class Glyphs {
             c.drawRoundRect(box, Math.max(0, round - in), Math.max(0, round - in), edge);
             edge.setColor(fade(skinRING, alpha, 0.3f));
             edge.setStrokeWidth(r * 0.015f * outline);
-            float in2 = r * 0.2f;
+            float in2 = r * 0.18f;
             box.set(cx - r + in2, cy - r + in2, cx + r - in2, cy + r - in2);
             c.drawRoundRect(box, Math.max(0, round - in2), Math.max(0, round - in2), edge);
-            if (shape <= 1) {
-                tacticalRing(c, cx, cy, r, alpha, held, outline, true);
-                edge.setColor(fade(skinSTEEL, alpha, 0.65f));
-                edge.setStrokeWidth(r * 0.018f * outline);
-                for (int i = 0; i < 4; i++) {
-                    double a = Math.PI * 0.25 + i * Math.PI * 0.5;
-                    float dx = (float)Math.cos(a), dy = (float)Math.sin(a);
-                    c.drawLine(cx + dx * r * 0.71f, cy + dy * r * 0.71f,
-                               cx + dx * r * 0.83f, cy + dy * r * 0.83f, edge);
-                }
-            }
-            ink.setColor(fade(skinRING, alpha, 0.8f));
+            ink.setColor(fade(skinRING, alpha, 0.5f));
             for (int i = 0; i < 4; i++) {  // (the four directions)
                 float sx = i == 0 ? 1 : i == 2 ? -1 : 0, sy = i == 1 ? 1 : i == 3 ? -1 : 0;
                 float at = r * 0.9f, s2 = r * 0.055f, bx = at - s2 * 1.4f;
@@ -513,7 +435,6 @@ final class Glyphs {
             return;
         }
         disc(c, x, y, knob, pressed, alpha, plateColor, outline, false);
-        if (plateColor == 0) tacticalCap(c, x, y, knob, alpha, held || pressed, outline);
         if (held) {  // (a finger on it: its edge brighter)
             edge.setColor(fade(skinGLOW, alpha, 0.8f));
             edge.setStrokeWidth(knob * 0.06f * Math.max(outline, 0.5f));
