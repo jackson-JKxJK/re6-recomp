@@ -96,27 +96,53 @@ void regroup(std::vector<pid_t> tids, int64_t target) {
 void perf_hint_frame(int64_t period_ns) {
     static std::unordered_map<pid_t, int64_t> last_cpu;
     static bool given_up = false;
-    if (given_up || NVN_FLAG("no_adpf")) return;
+    static int64_t next_scan_ns = 0;
+    static int64_t last_frame = 0;
+    static int tries = 0;
+    // Consume the pacing sample even while ADPF is disabled or a session is being created.
+    const int64_t slept = g_pacing_sleep_ns.exchange(0, std::memory_order_relaxed);
+    if (given_up || NVN_FLAG("no_adpf")) {
+        last_cpu.clear();
+        last_frame = 0;
+        next_scan_ns = 0;
+        return;
+    }
     const Adpf& a = adpf();
     if (!a.ok) {
         given_up = true;
         return;
     }
     const int64_t target = std::max<int64_t>(period_ns, 8'000'000);
-    std::vector<pid_t> tids = critical_threads();
-    std::sort(tids.begin(), tids.end());
-    APerformanceHintSession* s = g_session.load();
+    timespec ts{};
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return;
+    const int64_t now_ns = int64_t{ts.tv_sec} * 1'000'000'000 + ts.tv_nsec;
+    const int64_t wall = last_frame ? now_ns - last_frame : 0;
+    last_frame = now_ns;
 
-    // Los hilos: la sesión se crea con los que haya; si cambian, se rehace (sin setThreads, Android 13, se queda con los
-    // primeros: los tres críticos viven todo el juego)
-    if (!tids.empty() && tids != g_in_session && !g_busy.load() && (!s || a.set_threads)) {
-        static int tries = 0;
-        if (s || tries++ < 3) {
-            g_in_session = tids;
-            g_target = target;
-            regroup(tids, target);
+    // The worker publishes the new session before clearing busy. Do not report against a group in transition.
+    if (g_busy.load()) return;
+    APerformanceHintSession* s = g_session.load();
+    // Thread membership changes rarely. Avoid a mutex acquisition, vector allocation and sort on every frame.
+    // CPU work is still sampled and reported every frame for an established session.
+    if (now_ns >= next_scan_ns) {
+        next_scan_ns = now_ns + 250'000'000;
+        std::vector<pid_t> tids = critical_threads();
+        std::sort(tids.begin(), tids.end());
+        if (!tids.empty() && (!s || tids != g_in_session) && (!s || a.set_threads)) {
+            // A rejected creation must be retried even if the thread IDs are unchanged. Bound retries and back off.
+            if (s || tries < 3) {
+                if (!s) {
+                    ++tries;
+                    next_scan_ns = now_ns + 1'000'000'000;
+                    g_target = target;
+                }
+                g_in_session = tids;
+                last_cpu.clear();
+                last_frame = 0;
+                regroup(tids, target);
+                return;
+            }
         }
-        return;
     }
     if (!s) return;
     if (target != g_target) {
@@ -133,17 +159,7 @@ void perf_hint_frame(int64_t period_ns) {
         if (!fresh) work = std::max(work, now - it->second);
         it->second = now;
     }
-    // EXPERIMENT (<data>/adpf_frame_time, live; off by default): if longer, what the frame took on the clock without the
-    // pacing's sleep, so that a frame that came late is reported late (with the CPU time alone a late frame can look
-    // early: 14 ms frames for an 11.1 ms target with the busiest thread at 9 ms of CPU). Measured on a Legion Y700 in
-    // its balanced mode (RE6, 2026-11-28): no difference in frame rate either way, so the reports stay as they were.
-    static int64_t last_frame = 0;
-    timespec ts{};
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    const int64_t now_ns = int64_t{ts.tv_sec} * 1'000'000'000 + ts.tv_nsec;
-    const int64_t wall = last_frame ? now_ns - last_frame : 0;
-    last_frame = now_ns;
-    const int64_t slept = g_pacing_sleep_ns.exchange(0, std::memory_order_relaxed);
+    // Keep the optional wall-time experiment unchanged for established sessions.
     if (NVN_FLAG("adpf_frame_time") && wall > 0 && wall <= 4 * target) work = std::max(work, wall - slept);
     if (work > 0) a.report(s, work);
 }
