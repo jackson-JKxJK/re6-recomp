@@ -276,6 +276,8 @@ bool create(VkContext& c, bool system_driver) {
         VkPhysicalDeviceDriverProperties driver{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
         VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &driver};
         if (vkGetPhysicalDeviceProperties2) vkGetPhysicalDeviceProperties2(c.gpu, &p2);
+        NVN_LOG("Vulkan driver: id %u, name %s, info %s\n", static_cast<unsigned>(driver.driverID),
+                driver.driverName, driver.driverInfo);
         qualcomm_stock = driver.driverID ? driver.driverID == VK_DRIVER_ID_QUALCOMM_PROPRIETARY
                                          : strncmp(c.props.deviceName, "Adreno", 6) == 0;
     }
