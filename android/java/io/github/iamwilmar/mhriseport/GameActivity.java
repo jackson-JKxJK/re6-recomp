@@ -215,6 +215,23 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
             attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
             getWindow().setAttributes(attrs);
         }
+        // Request the physical 2608 x 1200 display mode if Android exposes it.
+        // Keep the current refresh rate as close as possible; do not invent a mode on other phones.
+        android.view.Display display = getWindowManager().getDefaultDisplay();
+        if (display != null) {
+            android.view.Display.Mode current = display.getMode(), best = null;
+            for (android.view.Display.Mode mode : display.getSupportedModes()) {
+                int w = mode.getPhysicalWidth(), h = mode.getPhysicalHeight();
+                if (Math.max(w, h) != 2608 || Math.min(w, h) != 1200) continue;
+                if (best == null || Math.abs(mode.getRefreshRate() - current.getRefreshRate())
+                        < Math.abs(best.getRefreshRate() - current.getRefreshRate())) best = mode;
+            }
+            if (best != null) {
+                WindowManager.LayoutParams attrs = getWindow().getAttributes();
+                attrs.preferredDisplayModeId = best.getModeId();
+                getWindow().setAttributes(attrs);
+            }
+        }
         controls = new Controls(this);
         vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         applyPad();
