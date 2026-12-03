@@ -420,6 +420,16 @@ final class PtBr {
         STRINGS.put("Hold up to three controller buttons together, then let go.", "Segure até três botões do controle juntos e solte.");
         STRINGS.put("Frame captured. Wait a few seconds before saving the report.", "Quadro capturado. Aguarde alguns segundos antes de salvar o relatório.");
     }
+    static {
+        STRINGS.put("Fix flashing textures", "Corrigir texturas piscando");
+        STRINGS.put("Apply conservative texture checks and full GPU barriers. May reduce FPS. Restart to test.", "Usa verificações conservadoras de textura e barreiras completas da GPU. Pode reduzir FPS. Reinicie para testar.");
+        STRINGS.put("Fix tiled rendering flicker", "Corrigir cintilação na renderização em blocos");
+        STRINGS.put("Also disable render-pass shortcuts. Try only if flashing persists; may cost GPU time.", "Também desativa atalhos de renderização. Use se o problema persistir; pode aumentar a carga da GPU.");
+        STRINGS.put("Check textures every frame", "Verificar texturas a cada quadro");
+        STRINGS.put("Disables delayed checks of unchanged unwatched textures.", "Desativa verificações atrasadas de texturas estáticas não monitoradas.");
+        STRINGS.put("Disable texture descriptor memo", "Desativar cache de seleção de descritores");
+        STRINGS.put("Rebuild texture descriptor selection instead of reusing its memo.", "Recalcula a seleção de descritores de textura em vez de reutilizar o cache.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
