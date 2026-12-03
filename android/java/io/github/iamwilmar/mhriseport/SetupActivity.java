@@ -460,6 +460,7 @@ public final class SetupActivity extends Activity {
             Ini launchIni = new Ini(data);
             launchIni.applyOptDisplayDefaults();
             launchIni.applyTextureStability(false, false);
+            if (SettingsMenu.turnip(this) && isPocoF8Ultra()) launchIni.applyAdreno840Defaults();
             try {
                 ModFiles.prepareForLaunch(data);
             } catch (IOException e) {
@@ -472,6 +473,12 @@ public final class SetupActivity extends Activity {
         startActivity(new Intent(this, GameActivity.class));
         overridePendingTransition(0, 0);
         finish();
+    }
+
+    private static boolean isPocoF8Ultra() {
+        String model = android.os.Build.MODEL.toLowerCase(java.util.Locale.ROOT);
+        return model.contains("poco f8 ultra") || (android.os.Build.VERSION.SDK_INT >= 31
+                && "SM8850".equalsIgnoreCase(android.os.Build.SOC_MODEL));
     }
 
     // ---- files/ ---------------------------------------------------------------------------------------------------------
