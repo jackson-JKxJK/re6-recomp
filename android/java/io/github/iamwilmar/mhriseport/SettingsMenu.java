@@ -1247,6 +1247,10 @@ final class SettingsMenu {
 
     private void buildTouch() {
         header(tr("Touch controls", "触控"));
+        choice(tr("RE6 HUD theme", "生化危机6 界面主题"),
+                tr("Choose a touch overlay inspired by the original COMS devices. This does not change the game's own HUD.", "选择受原版通讯设备启发的触控主题，不改变游戏自身界面。"),
+                new String[]{"Leon / DSO", "Chris / BSAA", "Jake / Edonia", "Ada / Cube", tr("Blue / violet", "蓝紫色")},
+                () -> cfg.hudTheme, v -> cfg.hudTheme = v);
         toggle(tr("On-screen controls", "显示虚拟手柄"),
                 tr("The buttons and sticks over the game. Off, only the gear stays, to come back here.", "在游戏画面上显示按键和摇杆。关闭后保留齿轮按钮，可从那里重新打开设置。"),
                 () -> cfg.touchOn ? 1 : 0, v -> cfg.touchOn = v != 0);
