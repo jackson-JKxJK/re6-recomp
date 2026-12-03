@@ -955,8 +955,9 @@ bool nvn::use_stripped_module(const ProgramStage& stage) {
 }
 
 nvn::ProgramStage::Variant nvn::geometry_variant(ProgramStage& stage, uint64_t previous_stores, int input_topology) {
-    const uint64_t key = previous_stores << 3 ^ static_cast<uint64_t>(input_topology);
-    if (auto it = stage.variants.find(key); it != stage.variants.end()) return it->second;
+    // Do not discard the top three output bits or alias a vertex-input key.
+    const auto key = std::make_tuple(previous_stores, input_topology);
+    if (auto it = stage.geometry_variants.find(key); it != stage.geometry_variants.end()) return it->second;
     ProgramStage variant;
     variant.code = stage.code;
     variant.control = stage.control;
@@ -968,7 +969,7 @@ nvn::ProgramStage::Variant nvn::geometry_variant(ProgramStage& stage, uint64_t p
         v.module = variant.module;
         v.cache_key = variant.cache_key;
     }
-    return stage.variants[key] = v;
+    return stage.geometry_variants[key] = v;
 }
 
 int nvn::tess_domain(const ProgramStage& control) {
@@ -1250,6 +1251,7 @@ static void release_program_stages(nvn::Program& program) {
         release(stage.module);
         release(stage.stripped_module);
         for (const auto& entry : stage.variants) release(entry.second.module);
+        for (const auto& entry : stage.geometry_variants) release(entry.second.module);
         for (const auto& entry : stage.alpha_variants) release(entry.second.module);
         for (const auto& entry : stage.safe_variants) release(entry.second.module);
     }
