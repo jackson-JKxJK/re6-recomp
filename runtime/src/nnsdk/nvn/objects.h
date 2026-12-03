@@ -314,7 +314,8 @@ struct ProgramStage {
         VkShaderModule module = VK_NULL_HANDLE;
         spirv_cache::Key cache_key;
     };
-    std::unordered_map<uint64_t, Variant> variants;
+    std::unordered_map<uint64_t, Variant> variants;  // vertex input types only
+    std::map<std::tuple<uint64_t, int>, Variant> geometry_variants;
     // Traducciones "seguras" de la etapa (safe_variant): por (genéricos de la etapa anterior, nivel, tipos de atributos)
     std::map<std::tuple<uint64_t, int, int>, Variant> alpha_variants;
     std::map<std::tuple<uint64_t, int, uint64_t, int, int>, Variant> safe_variants;
