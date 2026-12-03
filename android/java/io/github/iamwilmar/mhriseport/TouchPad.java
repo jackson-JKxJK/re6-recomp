@@ -1014,7 +1014,7 @@ final class TouchPad extends View {
         return new RectF(x, y, x + w, y + h);
     }
     private boolean zh() { return SettingsMenu.usesChinese(getContext()); }
-    private String tr(String en, String zh) { return zh() ? zh : en; }
+    private String tr(String en, String zh) { return SettingsMenu.localize(getContext(), en, zh); }
 
     private String barLabel(int i) {
         switch (i) {
@@ -1120,7 +1120,7 @@ final class TouchPad extends View {
         }
         if (cfg.aimHint && cfg.cameraSwipe && cfg.touchOn && !controlsHidden())  // (where a drag aims: under the controls)
             glyphs.aimHint(c, getWidth() * Controls.AIM_HINT_X, getHeight() * Controls.AIM_HINT_Y,
-                    unit() * 0.11f, alpha * 45 / 100, SettingsMenu.usesChinese(getContext()) ? "滑动瞄准" : "Drag to aim");
+                    unit() * 0.11f, alpha * 45 / 100, tr("Drag to aim", "滑动瞄准"));
         for (Ctl ctl : CONTROLS) {
             if (!active(ctl)) continue;
             int a = alpha * cfg.alpha[ctl.ordinal()] / 100;
