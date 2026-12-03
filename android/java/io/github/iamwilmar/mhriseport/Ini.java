@@ -81,6 +81,19 @@ final class Ini {
         save();
     }
 
+    // Gen8 Turnip: start with the narrower LRZ workaround, not sysmem.
+    // Respect explicit driver variables; do not reapply a setting after the user changes it.
+    void applyAdreno840Defaults() {
+        if (folder == null) return;
+        load();
+        if (values.containsKey("opt_a840_initialized")) return;
+        if (!values.containsKey("env.TU_DEBUG")) values.put("env.TU_DEBUG", "nolrz");
+        values.put("fast_depth", "0");
+        values.put("int_attribs", "0");
+        values.put("opt_a840_initialized", "1");
+        save();
+    }
+
     String get(String name) {
         return values.get(name);
     }
