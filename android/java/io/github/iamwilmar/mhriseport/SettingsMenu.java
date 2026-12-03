@@ -723,6 +723,18 @@ final class SettingsMenu {
 
     private void buildPerformance() {
         header(tr("GPU work", "GPU 负载"));
+        action(tr("Fix flashing textures", "修复闪烁纹理"),
+                tr("Apply conservative texture checks and full GPU barriers. May reduce FPS. Restart to test.", "启用保守纹理检查和完整 GPU 屏障。可能降低帧率。重启后测试。"),
+                () -> { ini.applyTextureStability(true, false); build(); });
+        action(tr("Fix tiled rendering flicker", "修复分块渲染闪烁"),
+                tr("Also disable render-pass shortcuts. Try only if flashing persists; may cost GPU time.", "同时关闭渲染通道优化。仅在闪烁仍存在时尝试；可能增加 GPU 开销。"),
+                () -> { ini.applyTextureStability(true, true); build(); });
+        flag(tr("Check textures every frame", "每帧检查纹理"),
+                tr("Disables delayed checks of unchanged unwatched textures.", "禁用未监视静态纹理的延迟检查。"),
+                "no_lazy_textures", false);
+        flag(tr("Disable texture descriptor memo", "关闭纹理描述符缓存"),
+                tr("Rebuild texture descriptor selection instead of reusing its memo.", "重新计算纹理描述符选择而非复用缓存。"),
+                "no_bindless_memo", false);
         flag(tr("Skip empty GPU barriers", "跳过空 GPU 屏障"),
                 tr("About half of the GPU's full stops in a frame come right after another one with nothing in between, and "
                         + "still make the GPU wait and flush. On: those are skipped (less waiting, a little less heat). Off "
@@ -2413,7 +2425,7 @@ final class SettingsMenu {
         "no_shuffle_qualcomm", "no_spirv_opt_brx", "no_tess", "tess_accurate", "tess_fast", "no_area", "no_deferred_clear", "no_store_ops", "no_ubwc", "no_warmup", "perf_stats", "resolution_240", "resolution_360",
         "resolution_432", "resolution_480", "resolution_576", "resolution_648", "resolution_720", "resolution_540", "resolution_900", "resolution_1080", "resolution_2608x1200", "shadow_cache",
         "shadow_half", "shadow_quarter", "short_subgroups", "single_thread_pipelines", "small_object_culling",
-        "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
+        "no_lazy_textures", "no_bindless_memo", "print_every_2", "tight_barriers_pass", "no_split_overlays", "no_depth_bias", "no_alpha_test", "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
     };
 
     private boolean has(String name) {
