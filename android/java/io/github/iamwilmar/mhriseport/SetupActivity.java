@@ -461,7 +461,9 @@ public final class SetupActivity extends Activity {
                 }
                 prefs.edit().putBoolean(migration, true).apply();
             }
-            new Ini(data).applyOptDisplayDefaults();
+            Ini launchIni = new Ini(data);
+            launchIni.applyOptDisplayDefaults();
+            launchIni.applyTextureStability(false, false);
             try {
                 ModFiles.prepareForLaunch(data);
             } catch (IOException e) {
