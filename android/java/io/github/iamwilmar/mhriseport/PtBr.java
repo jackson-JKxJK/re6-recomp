@@ -435,6 +435,16 @@ final class PtBr {
         STRINGS.put("Choose a touch overlay inspired by the original COMS devices. This does not change the game's own HUD.", "Escolha o visual dos controles inspirado nos comunicadores originais. Não altera a interface interna do jogo.");
         STRINGS.put("Blue / violet", "Azul / violeta");
     }
+    static {
+        STRINGS.put("Test: refresh vertex data", "Teste: atualizar vértices");
+        STRINGS.put("Check vertex data on each submission. Test black triangles with this first.", "Verifica os vértices a cada envio. Teste primeiro esta opção para os triângulos pretos.");
+        STRINGS.put("Test: bypass vertex cache", "Teste: desativar cache de vértices");
+        STRINGS.put("Copy vertex ranges again instead of caching. Diagnostic only; may lower FPS and increase heat.", "Recopia os vértices sem cache. Apenas diagnóstico: pode reduzir FPS e aumentar o aquecimento.");
+        STRINGS.put("Test: disable shadows", "Teste: desativar sombras");
+        STRINGS.put("If black polygons disappear with shadows off, the shadow rendering path is suspect. Restore after testing.", "Se os polígonos pretos sumirem sem sombras, o caminho de sombras pode ser a causa. Restaure após testar.");
+        STRINGS.put("Test: log missing draws", "Teste: registrar desenhos ausentes");
+        STRINGS.put("Log skipped draws and shader waits once per second in log.txt. Turn off after reproducing the glitch.", "Registra desenhos ignorados e esperas de shaders a cada segundo em log.txt. Desative após reproduzir o defeito.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
