@@ -134,7 +134,7 @@ public final class SetupActivity extends Activity {
     // ---- the pages ------------------------------------------------------------------------------------------------------
 
     private String tr(String english, String simplifiedChinese) {
-        return chinese ? simplifiedChinese : english;
+        return SettingsMenu.localize(this, english, simplifiedChinese);
     }
 
     private void showPermission() {
@@ -537,18 +537,18 @@ public final class SetupActivity extends Activity {
         if (redraw != null) {
             Button language = new Button(this);
             language.setAllCaps(false);
-            language.setText("⚙  Language / 语言");
+            language.setText("⚙  Language / 语言 / Idioma");
             language.setTextColor(CREAM);
             language.setPadding(dp(12), 0, dp(12), 0);
             language.setMinHeight(dp(48));
             language.setBackground(states(BRONZE, LIT, 1, 6));
             language.setOnClickListener(v -> new AlertDialog.Builder(this)
-                    .setTitle("Language / 语言")
-                    .setSingleChoiceItems(SettingsMenu.LANGUAGES, chinese ? 1 : 0, (dialog, choice) -> {
+                    .setTitle("Language / 语言 / Idioma")
+                    .setSingleChoiceItems(SettingsMenu.LANGUAGES, SettingsMenu.languageIndex(this), (dialog, choice) -> {
                         dialog.dismiss();
-                        if (chinese == (choice == 1)) return;
+                        if (SettingsMenu.languageIndex(this) == choice) return;
                         chinese = choice == 1;
-                        SettingsMenu.setChinese(this, chinese);
+                        SettingsMenu.setLanguage(this, choice);
                         redraw.run();
                     }).show());
             heading.addView(language);
