@@ -7744,9 +7744,14 @@ VkPipeline Executor::pipeline(const cmd::Draw& d, VkRenderPass rp, Layout& l, ui
             bool usable = true;
             for (int s : stages_to_redo) {
                 if (!st_.stages[s] || !modules[s]) continue;
+                // Preserve NVN alpha testing on fallback fragment shaders. Losing discard here makes cutouts
+                // opaque, including in shadow passes (RE6's opening dashboard is a known example).
+                const bool alpha = s == static_cast<int>(Stage::Fragment) &&
+                                   key.color.alpha_test >= 1 && key.color.alpha_test <= 7;
                 const ProgramStage::Variant v =
                     safe_variant(*const_cast<ProgramStage*>(st_.stages[s]), previous_for[s], level,
-                                 s == static_cast<int>(Stage::Vertex) ? input_types : 0);
+                                 s == static_cast<int>(Stage::Vertex) ? input_types : 0,
+                                 alpha ? key.color.alpha_test : 0, alpha ? key.color.pad : 0);
                 if (!v.module) {
                     usable = false;
                     break;
@@ -11852,7 +11857,7 @@ void Executor::watch_kgsl() {
 // creándolas en el driver (2,8 s en las que el driver ya tenía), más 5,7 s de traducciones.
 // <datos>/no_warmup al arrancar: no se crea ninguna (se siguen apuntando).
 namespace {
-constexpr char kRecordsMagic[8] = {'N', 'V', 'P', 'I', 'P', 'E', 'S', '1'};
+constexpr char kRecordsMagic[8] = {'N', 'V', 'P', 'I', 'P', 'E', 'S', '2'};  // alpha-preserving fallback
 constexpr size_t kRecordsHeader = 32;
 constexpr size_t kWarmMax = 4000;               // como mucho (lo de la aldea y la primera cacería está al principio)
 constexpr long kWarmMinAvailableKb = 700 * 1024;  // con menos RAM libre en el sistema, se para
