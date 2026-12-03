@@ -60,7 +60,7 @@ public final class SetupActivity extends Activity {
     private File browsing;      // the browser's folder; null: the list of storages
     private boolean forData;    // what the browser is choosing
     private boolean inBrowser;
-    private boolean shown, waitingAccess;
+    private boolean shown, waitingAccess, dataSetupFailed;
     private boolean chinese;
     private DumpScanner.Result found;  // the game files of the game folder, once scanned
 
@@ -163,7 +163,7 @@ public final class SetupActivity extends Activity {
                 tr("Choose the folder containing your extracted ExeFS and RomFS. The game reads the files in place.",
                    "请选择包含已提取的 ExeFS 和 RomFS 的文件夹。游戏会直接从这里读取文件。"), this::showWelcome);
         gameGuide();
-        Button pick = action(tr("Choose game folder", "选择游戏文件夹"), true, v -> showBrowser(null, false));
+        Button pick = action(tr("Choose game folder", "选择游戏文件夹"), true, v -> showBrowser(Environment.getExternalStorageDirectory(), false));
         action(tr("GPU driver", "GPU 驱动"), false, v -> startActivity(new Intent(this, DriverActivity.class)));
         action(tr("Exit", "退出"), false, v -> finish());
         pick.requestFocus();
@@ -188,10 +188,10 @@ public final class SetupActivity extends Activity {
         right.addView(notes(tr((Game.UPDATE_MARKER == null ? "Use the base game's ExeFS and RomFS, or both from the 1.0.2 update (the RomFS with the update applied).\n\n"
                         : "Use the ExeFS from this update and the base RomFS with the update applied.\n\n")
                         + "Setup searches the folder you choose and its subfolders. Keep each DLC’s title ID in its folder name.\n\n"
-                        + "Next, choose a writable folder for saves and settings.",
+                        + "Saves and settings are configured automatically.",
                 (Game.UPDATE_MARKER == null ? "请使用本体的 ExeFS 和 RomFS，或者都用 1.0.2 更新版的（RomFS 要合并更新）。\n\n" : "请使用此版本的 ExeFS，以及已合并此更新的完整 RomFS。\n\n")
                         + "程序会检查所选文件夹及其子文件夹。若有 DLC，请保留文件夹名称中的标题 ID。\n\n"
-                        + "下一步将选择可写入的数据文件夹，用于存放存档和设置。")));
+                        + "存档和设置文件夹将自动配置。")));
     }
 
     // ---- the folder browser ---------------------------------------------------------------------------------------------
@@ -206,7 +206,7 @@ public final class SetupActivity extends Activity {
                      : tr("Open the folder containing ExeFS and RomFS, then select “Use this folder”.",
                           "打开包含 ExeFS 和 RomFS 的文件夹，然后选择“使用此文件夹”。"),
                 () -> showBrowser(dir, data));
-        LinearLayout where = panel(body, null);
+        LinearLayout where = panel(body, tr("CURRENT FOLDER", "当前文件夹"));
         TextView path = text(dir == null ? tr("Storage", "存储设备") : dir.getPath(), 14, GOLD, true);
         path.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         where.addView(path);
@@ -217,6 +217,7 @@ public final class SetupActivity extends Activity {
             }
         } else {
             item(where, tr("⬆   Up", "⬆   上一级"), v -> showBrowser(parentOf(dir), data));
+            if (!data) item(where, tr("Storage locations", "存储位置"), v -> showBrowser(null, false));
             File[] subs = dir.listFiles(File::isDirectory);
             int n = 0;
             if (subs != null) {
@@ -265,53 +266,53 @@ public final class SetupActivity extends Activity {
         new Thread(() -> {
             DumpScanner.Result r = DumpScanner.scan(dir);
             String error = null;
-            File data = saved(DATA_FILE);
             if (r.ready()) {
                 try {
+                    File data = automaticDataFolder(dir);
+                    DumpScanner.writePaths(data, r);
+                    write(DATA_FILE, data);
                     write(GAME_FILE, dir);
-                    // (an install from before kept everything in the game folder: that stays its data folder)
-                    if (data != null && data.isDirectory()) DumpScanner.writePaths(data, r);
-                } catch (IOException e) {
+                } catch (IOException | SecurityException e) {
                     error = e.toString();
                 }
             }
             String failure = error;
             runOnUiThread(() -> {
                 found = r;
-                if (r.ready() && failure == null && (data == null || !data.isDirectory())) {
-                    askDataFolder(dir);
-                    return;
-                }
+                dataSetupFailed = failure != null;
                 if (failure != null) showResult(() -> tr("Could not save the folder selection. ", "无法保存所选文件夹。") + failure, ALERT);
                 else showResult();
             });
         }, "FindGame").start();
     }
 
-    // The first time: the game files are fine, now where the port's own files go
-    private void askDataFolder(File game) {
-        inBrowser = false;
-        page(tr("SAVES AND SETTINGS", "存档和设置"),
-                tr("Game files verified. Choose where to keep your saves and settings.",
-                   "游戏文件检查通过。请选择存放存档和设置的位置。"), () -> askDataFolder(game));
-        LinearLayout cols = columns();
-        LinearLayout left = panel(cols, tr("DATA FOLDER CONTENTS", "数据文件夹内容"));
-        left.addView(tree(new String[] {
-            tr("Your data folder", "数据文件夹"),
-            tr("├─ save          saved game", "├─ save          游戏存档"),
-            tr("├─ save.bak      save backup", "├─ save.bak      存档备份"),
-            tr("├─ shaders       shader cache", "├─ shaders       着色器缓存"),
-            "├─ log.txt",
-            tr("└─ mhr.ini       settings", "└─ mhr.ini       设置"),
-        }, 0));
-        LinearLayout right = column(cols, tr("WHERE TO KEEP SAVES", "存放位置"));
-        right.addView(notes(tr("A separate data folder makes saves easier to back up and lets you keep game files on a read-only card. "
-                        + "You can also use the game folder if it is writable.",
-                "单独存放便于备份存档，游戏文件也可以放在只读存储卡上。如果游戏文件夹可写，也可以将两者放在一起。")));
-        say("✓  " + game.getPath(), GOOD);
-        Button other = action(tr("Choose data folder", "选择数据文件夹"), true, v -> showBrowser(game.getParentFile(), true));
-        action(tr("Use the game folder", "使用游戏文件夹"), false, v -> useDataFolder(game));
-        other.requestFocus();
+    // One folder selection. Keep an existing data path and legacy saves intact.
+    private File automaticDataFolder(File game) throws IOException {
+        File previous = saved(DATA_FILE);
+        if (previous != null && previous.isDirectory()) {
+            verifyWritable(previous);
+            return previous;
+        }
+        if (new File(game, "save").isDirectory() || new File(game, "save.bak").isDirectory()
+                || new File(game, Ini.NAME).isFile()) {
+            verifyWritable(game);
+            return game;
+        }
+        File local = new File(game, "RE6-data");
+        try {
+            verifyWritable(local);
+            return local;
+        } catch (IOException | SecurityException e) {
+            File fallback = new File(Environment.getExternalStorageDirectory(), "RE6 Opt Test");
+            verifyWritable(fallback);
+            return fallback;
+        }
+    }
+
+    private static void verifyWritable(File dir) throws IOException {
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cannot create " + dir);
+        File probe = File.createTempFile(".re6-write-", ".tmp", dir);
+        if (!probe.delete()) throw new IOException("Cannot remove write test in " + dir);
     }
 
     // ---- the data folder ------------------------------------------------------------------------------------------------
@@ -401,7 +402,7 @@ public final class SetupActivity extends Activity {
         DumpScanner.Result r = found != null ? found : new DumpScanner.Result();
         File game = gameFolder(), data = saved(DATA_FILE);
         boolean dataOk = data != null && data.isDirectory();
-        boolean ready = r.ready() && dataOk;
+        boolean ready = r.ready() && dataOk && !dataSetupFailed;
         page(Game.NAME.toUpperCase(java.util.Locale.ROOT),
                 ready ? tr("Ready to start.", "可以启动游戏。") : tr("Check the items marked below.", "请检查下方标记的项目。"),
                 () -> showResult(message, color));
@@ -422,7 +423,7 @@ public final class SetupActivity extends Activity {
                         " 个 DLC 已跳过。请保留文件夹名称中的标题 ID。"), DIM));
         }
 
-        LinearLayout right = panel(cols, tr("DATA FOLDER", "数据文件夹"));
+        LinearLayout right = panel(cols, tr("AUTOMATIC SAVES", "自动存档目录"));
         right.addView(pathLine(dataOk ? data.getPath() : tr("None selected", "尚未选择")));
         if (dataOk) {
             boolean same = game != null && sameFolder(game, data);
@@ -431,19 +432,14 @@ public final class SetupActivity extends Activity {
             right.addView(line(new File(data, "save").isDirectory() ? tr("·  Has saves", "·  已有存档")
                     : tr("·  No saves yet", "·  暂无存档"), DIM));
         } else {
-            right.addView(check(false, tr("Choose a folder for saves.", "请选择存档的存放位置。")));
+            right.addView(check(false, tr("Select the game folder again to configure saves automatically.", "重新选择游戏文件夹以自动配置存档。")));
         }
 
         Button first = null;
         if (ready) first = action(tr("Start game", "启动游戏"), true, v -> startGame());
         Button changeGame = action(r.ready() ? tr("Game folder", "游戏文件夹") : tr("Choose game folder", "选择游戏文件夹"), !r.ready(),
                 v -> showBrowser(game != null && game.isDirectory() ? game : null, false));
-        if (first == null && !r.ready()) first = changeGame;
-        if (r.ready()) {
-            Button changeData = action(dataOk ? tr("Data folder", "数据文件夹") : tr("Choose data folder", "选择数据文件夹"), !dataOk,
-                    v -> showBrowser(dataOk ? data : null, true));
-            if (first == null) first = changeData;
-        }
+        if (first == null) first = changeGame;
         action(tr("GPU driver", "GPU 驱动"), false, v -> startActivity(new Intent(this, DriverActivity.class)));
         if (message != null) say(message.get(), color);
         first.requestFocus();
@@ -531,17 +527,20 @@ public final class SetupActivity extends Activity {
 
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
-        top.setPadding(pad * 2, pad, pad * 2, dp(8));
-        TextView brand = text("RESIDENT EVIL 6", 30, GOLD, true);
+        top.setPadding(pad * 2, dp(7), pad * 2, dp(5));
+        LinearLayout identity = new LinearLayout(this);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand = text("RESIDENT EVIL 6", 26, GOLD, true);
         brand.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         brand.setLetterSpacing(0.15f);
-        top.addView(brand);
+        identity.addView(brand, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         TextView edition = text("R E C O M P  /  O P T   T E S T", 11, 0xFFB9A5BA, false);
         edition.setTypeface(Typeface.MONOSPACE);
-        top.addView(edition);
+        identity.addView(edition);
+        top.addView(identity);
         LinearLayout heading = new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t = text(title, 20, GOLD, true);
+        TextView t = text(title, 17, GOLD, true);
         t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         heading.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         if (redraw != null) {
@@ -550,7 +549,7 @@ public final class SetupActivity extends Activity {
             language.setText("⚙  Language / 语言 / Idioma");
             language.setTextColor(CREAM);
             language.setPadding(dp(12), 0, dp(12), 0);
-            language.setMinHeight(dp(48));
+            language.setMinHeight(dp(36));
             language.setBackground(states(BRONZE, LIT, 1, 6));
             language.setOnClickListener(v -> new AlertDialog.Builder(this)
                     .setTitle("Language / 语言 / Idioma")
@@ -571,7 +570,7 @@ public final class SetupActivity extends Activity {
         View rule = new View(this);
         rule.setBackgroundColor(EDGE);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1);
-        rlp.topMargin = dp(10);
+        rlp.topMargin = dp(5);
         top.addView(rule, rlp);
         whole.addView(top);
 
