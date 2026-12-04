@@ -107,6 +107,19 @@ final class Ini {
         save();
     }
 
+    // One-time migration to the attachment/order A/B profile. Do not re-enable after
+    // a user turns it off; do not change their selected driver, resolution or saves.
+    void applyA840SafeRender() {
+        if (folder == null) return;
+        load();
+        if (values.containsKey("opt_a840_safe_render_v1")) return;
+        if (!values.containsKey("a840_safe_render") && !new File(folder, "a840_safe_render").exists())
+            values.put("a840_safe_render", "1");
+        if (!values.containsKey("log_skips")) values.put("log_skips", "1");
+        values.put("opt_a840_safe_render_v1", "1");
+        save();
+    }
+
     String get(String name) {
         return values.get(name);
     }
