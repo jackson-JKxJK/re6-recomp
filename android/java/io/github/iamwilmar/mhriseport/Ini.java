@@ -94,6 +94,19 @@ final class Ini {
         save();
     }
 
+    // Targeted A/B test for intermittent black surfaces seen in the recorded RE6 intro.
+    // Keep cached allocations, but verify all bytes and avoid skipping vertex checks.
+    void applyA840BufferValidation() {
+        if (folder == null) return;
+        load();
+        if (values.containsKey("opt_a840_buffer_v1")) return;
+        if (!values.containsKey("exact_buffer_hash")) values.put("exact_buffer_hash", "1");
+        if (!values.containsKey("no_lazy_vertices")) values.put("no_lazy_vertices", "1");
+        if (!values.containsKey("log_skips")) values.put("log_skips", "1");
+        values.put("opt_a840_buffer_v1", "1");
+        save();
+    }
+
     String get(String name) {
         return values.get(name);
     }
