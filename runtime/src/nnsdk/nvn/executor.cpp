@@ -680,7 +680,11 @@ uint64_t range_hash(const uint8_t* p, size_t size) {
         }
         for (; k < n; k++) tail = (tail ^ q[k]) * 1099511628211ULL;  // la cola (rangos de 4 bytes: contadores)
     };
-    if (size <= 16 * 1024) {
+    // Large buffers were checked using only 64 bytes per 2 KiB. A CPU update
+    // between samples can silently leave an old GPU overlay or vertex buffer valid.
+    // Latch this mode for the entire process so every cached hash uses the same algorithm.
+    static const bool exact = nnsdk::ini::on("exact_buffer_hash");
+    if (size <= 16 * 1024 || exact) {
         mix(p, size);
     } else {
         // Como content_hash: las muestras de más adelante, pedidas antes (las dos líneas: la dirección no va alineada).
