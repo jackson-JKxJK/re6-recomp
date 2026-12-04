@@ -490,6 +490,13 @@ final class PtBr {
         STRINGS.put("Qualcomm shadow compatibility", "Compatibilidade de sombras Qualcomm");
         STRINGS.put("Alternative 2D shadow comparison on the proprietary Adreno 840 driver. Restart required.", "Comparação alternativa de sombras 2D no driver original da Adreno 840. Requer reiniciar.");
     }
+    static {
+        STRINGS.put("Shadow diagnostics", "Diagnóstico de sombras");
+        STRINGS.put("Shadow diagnostic log", "Log de diagnóstico das sombras");
+        STRINGS.put("Records depth writes, missing shadow textures and comparison samplers every five seconds. Enabled by default.", "Registra escritas de profundidade, texturas de sombras ausentes e filtros de comparação a cada cinco segundos. Ativado por padrão.");
+        STRINGS.put("Capture shadow problem", "Capturar problema das sombras");
+        STRINGS.put("Capture the next frame including depth and shadow maps. Return here and save the report afterwards.", "Captura o próximo quadro, incluindo mapas de profundidade e sombras. Volte aqui e salve o relatório depois.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
