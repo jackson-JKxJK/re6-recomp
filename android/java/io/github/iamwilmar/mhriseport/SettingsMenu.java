@@ -579,6 +579,18 @@ final class SettingsMenu {
         flag(tr("Qualcomm shadow compatibility", "高通阴影兼容"),
                 tr("Alternative 2D shadow comparison on the proprietary Adreno 840 driver. Restart required.", "在 Adreno 840 原厂驱动上使用替代二维阴影比较。需要重启。"),
                 "no_re6_qcom_shadow_compare", true);
+        header(tr("Shadow diagnostics", "阴影诊断"));
+        flag(tr("Shadow diagnostic log", "阴影诊断日志"),
+                tr("Records depth writes, missing shadow textures and comparison samplers every five seconds. Enabled by default.",
+                        "每五秒记录深度写入、缺失阴影纹理与比较采样器。默认启用。"),
+                "no_re6_shadow_log", true);
+        action(tr("Capture shadow problem", "捕获阴影问题"),
+                tr("Capture the next frame including depth and shadow maps. Return here and save the report afterwards.",
+                        "捕获下一帧，包括深度和阴影贴图，然后返回这里保存报告。"),
+                () -> { BugReport.capture(folder); dialog.dismiss(); });
+        action(tr("Save the report", "保存报告"),
+                tr("Puts log.txt, your settings and the captured frame into Download/mhrise-report.zip, to send.", "将 log.txt、设置及已捕获的帧保存到 Download/mhrise-report.zip。"),
+                this::saveReport);
         if ((gpu.eds || gpu.vids) && gpu.qualcommStock) {  // (the runtime keeps them off there: nvn/vk.cpp)
             header(tr("Extensions", "扩展"));
             note(tr("Extended dynamic state and vertex input dynamic state stay off on Qualcomm's own driver: it draws "
@@ -2465,7 +2477,7 @@ final class SettingsMenu {
         "no_shuffle_qualcomm", "no_spirv_opt_brx", "no_tess", "tess_accurate", "tess_fast", "no_area", "no_deferred_clear", "no_store_ops", "no_ubwc", "no_warmup", "perf_stats", "resolution_240", "resolution_360",
         "resolution_432", "resolution_480", "resolution_576", "resolution_648", "resolution_720", "resolution_540", "resolution_900", "resolution_1080", "resolution_2608x1200", "shadow_cache",
         "shadow_half", "shadow_quarter", "short_subgroups", "single_thread_pipelines", "small_object_culling",
-        "no_vertex_cache", "no_lazy_vertices", "exact_buffer_hash", "a840_safe_render", "re6_shadow_safe", "re6_texture_ultra", "re6_texture_af8", "no_re6_qcom_shadow_compare", "game_af", "log_skips", "no_lazy_textures", "no_bindless_memo", "print_every_2", "tight_barriers_pass", "no_split_overlays", "no_depth_bias", "no_alpha_test", "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
+        "no_vertex_cache", "no_lazy_vertices", "exact_buffer_hash", "a840_safe_render", "re6_shadow_safe", "re6_texture_ultra", "re6_texture_af8", "no_re6_qcom_shadow_compare", "no_re6_shadow_log", "game_af", "log_skips", "no_lazy_textures", "no_bindless_memo", "print_every_2", "tight_barriers_pass", "no_split_overlays", "no_depth_bias", "no_alpha_test", "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
     };
 
     private boolean has(String name) {
