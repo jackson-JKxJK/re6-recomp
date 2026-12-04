@@ -162,14 +162,14 @@ public:
                 sample(now);
                 Buffer& b = *uploads.counter;
                 uint32_t bw = 0, bh = 0;
-                draw_stats(canvas(b, kStatsW, kStatsH), bgra, &bw, &bh);
+                cached_stats(b, bgra, now, &bw, &bh);
                 VkBufferImageCopy region{};
                 region.bufferRowLength = kStatsW;
                 region.bufferImageHeight = kStatsH;
                 region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
                 region.imageOffset = {kX, kY, 0};
                 region.imageExtent = {bw, bh, 1};
-                overlay_copy(cmd, b, image, region, kStatsW, kStatsH, true);
+                overlay_copy(cmd, b, image, region, kStatsW, kStatsH, false);
             }
         } else if (!hidden_ && extent.width >= kX + kW && extent.height >= kY + kH && reserve(uploads.counter, kW, kH)) {
             Buffer& b = *uploads.counter;
@@ -193,6 +193,33 @@ private:
         if (canvas_.size() < size_t{w} * h) canvas_.resize(size_t{w} * h);
         return reinterpret_cast<Rgba*>(canvas_.data());
     }
+    // The numbers update at most 4 times per second (CPU/GPU/RAM twice). Rasterize
+    // the stats in normal RAM at most 8 Hz and reuse the rotated pixels too.
+    // Each in-flight upload still gets its own copy: never reuse an in-flight VkBuffer.
+    std::vector<uint32_t> stats_pixels_, stats_turned_;
+    int64_t stats_at_ = 0;
+    uint32_t stats_w_ = 0, stats_h_ = 0;
+    int stats_degrees_ = 0;
+    bool stats_bgra_ = false;
+    void cached_stats(Buffer& b, bool bgra, int64_t now, uint32_t* bw, uint32_t* bh) {
+        const int degrees = present_rotate::degrees();
+        if (!stats_at_ || now - stats_at_ >= 125'000'000 || bgra != stats_bgra_ || degrees != stats_degrees_) {
+            stats_pixels_.resize(size_t{kStatsW} * kStatsH);
+            draw_stats(reinterpret_cast<Rgba*>(stats_pixels_.data()), bgra, &stats_w_, &stats_h_);
+            if (degrees) {
+                stats_turned_.resize(size_t{stats_w_} * stats_h_);
+                present_rotate::turn_pixels(stats_pixels_.data(), kStatsW, stats_w_, stats_h_, stats_turned_.data());
+            }
+            stats_at_ = now;
+            stats_bgra_ = bgra;
+            stats_degrees_ = degrees;
+        }
+        *bw = stats_w_;
+        *bh = stats_h_;
+        const size_t words = degrees ? size_t{stats_w_} * stats_h_ : size_t{kStatsW} * stats_h_;
+        memcpy(b.data, degrees ? stats_turned_.data() : stats_pixels_.data(), words * sizeof(uint32_t));
+    }
+
     // w x h: the whole bitmap (in the canvas when turned); the region copies its top left part, which is what gets
     // turned. again: the bitmap changed since it was last put into this buffer.
     void overlay_copy(VkCommandBuffer cmd, const Buffer& b, VkImage image, VkBufferImageCopy region, uint32_t w, uint32_t h,
