@@ -461,6 +461,10 @@ final class PtBr {
         STRINGS.put("Protect critical rendering passes", "Proteger passes gráficos críticos");
         STRINGS.put("Wait for depth, stencil and transparency pipelines instead of dropping draws. Keep other compilation asynchronous.", "Aguarda as pipelines de profundidade, stencil e transparência em vez de pular desenhos. Mantém as demais em compilação assíncrona.");
     }
+    static {
+        STRINGS.put("Exact buffer validation", "Validação completa dos buffers");
+        STRINGS.put("Check every byte of large cached buffers instead of sampling. Tests intermittent black polygons; may use more CPU. Restart required.", "Confere todos os bytes dos buffers grandes em vez de amostras. Testa polígonos pretos intermitentes; pode aumentar o uso da CPU. Requer reiniciar.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
