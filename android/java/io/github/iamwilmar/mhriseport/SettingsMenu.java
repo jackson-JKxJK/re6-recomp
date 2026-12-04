@@ -726,6 +726,9 @@ final class SettingsMenu {
         flag(tr("Test: refresh vertex data", "测试：刷新顶点数据"),
                 tr("Check vertex data on each submission. Test black triangles with this first.", "每次提交检查顶点数据。先用此项测试黑色三角形。"),
                 "no_lazy_vertices", false);
+        flag(tr("Exact buffer validation", "完整缓冲区校验"),
+                tr("Check every byte of large cached buffers instead of sampling. Tests intermittent black polygons; may use more CPU. Restart required.", "校验大型缓存缓冲区的全部字节，而非抽样。用于排查间歇性黑色多边形；可能增加 CPU 负载。需要重启。"),
+                "exact_buffer_hash", false);
         flag(tr("Test: bypass vertex cache", "测试：绕过顶点缓存"),
                 tr("Copy vertex ranges again instead of caching. Diagnostic only; may lower FPS and increase heat.", "重新复制顶点范围而非缓存。仅用于诊断，可能降低帧率并增加发热。"),
                 "no_vertex_cache", false);
@@ -2448,7 +2451,7 @@ final class SettingsMenu {
         "no_shuffle_qualcomm", "no_spirv_opt_brx", "no_tess", "tess_accurate", "tess_fast", "no_area", "no_deferred_clear", "no_store_ops", "no_ubwc", "no_warmup", "perf_stats", "resolution_240", "resolution_360",
         "resolution_432", "resolution_480", "resolution_576", "resolution_648", "resolution_720", "resolution_540", "resolution_900", "resolution_1080", "resolution_2608x1200", "shadow_cache",
         "shadow_half", "shadow_quarter", "short_subgroups", "single_thread_pipelines", "small_object_culling",
-        "no_vertex_cache", "no_lazy_vertices", "log_skips", "no_lazy_textures", "no_bindless_memo", "print_every_2", "tight_barriers_pass", "no_split_overlays", "no_depth_bias", "no_alpha_test", "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
+        "no_vertex_cache", "no_lazy_vertices", "exact_buffer_hash", "log_skips", "no_lazy_textures", "no_bindless_memo", "print_every_2", "tight_barriers_pass", "no_split_overlays", "no_depth_bias", "no_alpha_test", "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
     };
 
     private boolean has(String name) {
