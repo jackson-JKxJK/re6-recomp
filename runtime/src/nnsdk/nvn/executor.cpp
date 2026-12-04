@@ -7555,23 +7555,36 @@ VkPipeline Executor::pipeline(const cmd::Draw& d, VkRenderPass rp, Layout& l, ui
         }
         return it->second;
     }
+    // Missing draws in depth-only / stencil / cutout passes can contaminate later lighting
+    // and shadow passes. Keep asynchronous compilation for ordinary color draws, but join
+    // pending work in these critical passes. Use unnormalized state for dynamic pipelines.
+    const bool critical_pass = (key.pass_depth != VK_FORMAT_UNDEFINED &&
+                                ((st_.depth_stencil.depth_write && (color_count == 0 || key.masks.masks == 0)) ||
+                                 st_.depth_stencil.stencil_test)) ||
+                               (key.color.alpha_test >= 1 && key.color.alpha_test <= 7);
+    const bool may_skip = async_pipelines_ && rp_recurring_ && !per_stage_keys_ && !key.skip_gs &&
+                          (!critical_pass || NVN_FLAG("allow_async_critical"));
     // Built by the worker threads: until it's done, its draws are skipped, a frame or two of one effect or mesh missing,
     // as before the NVN refactor. Waiting for it here (as the refactor did) stopped the frame for the whole compile, a
     // freeze for every new pipeline: walking into a new part of a map, the first time an effect plays.
     std::optional<PipelineBuild> finished;
     if (auto it = async_builds_.find(h); it != async_builds_.end()) {
         if (it->second.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
-            g_drop_stats.draws_skipped.fetch_add(1, std::memory_order_relaxed);
-            return VK_NULL_HANDLE;
+            if (may_skip) {
+                g_drop_stats.draws_skipped.fetch_add(1, std::memory_order_relaxed);
+                return VK_NULL_HANDLE;
+            }
+            finished = await_pipeline(it->second);
+        } else {
+            finished = it->second.get();
         }
-        finished = it->second.get();
         async_builds_.erase(it);
     }
     std::optional<PipelineBuild> warm;
     if (!per_stage_keys_ && !finished) {
         LoadTimer timer(*this, kLdWarm);
         bool building = false;
-        warm = warm_take(h, rp_recurring_ ? &building : nullptr);  // (a pass of one frame waits: skipped, it'd stay missing)
+        warm = warm_take(h, may_skip ? &building : nullptr);  // honor synchronous mode and critical passes
         if (building) {
             g_drop_stats.draws_skipped.fetch_add(1, std::memory_order_relaxed);
             return VK_NULL_HANDLE;
@@ -7581,7 +7594,7 @@ VkPipeline Executor::pipeline(const cmd::Draw& d, VkRenderPass rp, Layout& l, ui
             return pipelines_[h] = warm->pipeline;
         }
     }
-    bool async = async_pipelines_ && rp_recurring_ && !per_stage_keys_ && !key.skip_gs;
+    bool async = may_skip;
     bool known = false;
     if (async && !known_off_) {
         if (known_frame_ != frame_) {
