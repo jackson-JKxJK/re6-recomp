@@ -1304,7 +1304,8 @@ private:
     };
     bool prepare_shader_image(const ProgramStage& ps, BoundImage& b);
     void publish_storage_writes(const std::vector<BoundImage>& bindings, const char* reason);
-    VkImageView dummy_view(uint32_t texture_type, ViewUse use = ViewUse::Sampled);
+    VkImageView dummy_view(uint32_t texture_type, ViewUse use = ViewUse::Sampled, bool depth = false);
+    VkSampler sampled_sampler(const Resource& r, Sampler* smp, bool missing);
     void log_sampler_once(uint32_t id, const Sampler* smp, const char* why);  // DEPURACIÓN (registro)
     void log_draw(const cmd::Draw& d);
     bool traced_in_list(const char* var) const;
@@ -1892,6 +1893,8 @@ private:
     std::unordered_map<uint64_t, VkPipeline> pipelines_;
     struct DefaultImages { Texture one_d, two_d, three_d, cube; };
     DefaultImages sampled_defaults_, storage_defaults_;
+    Texture depth_default_1d_, depth_default_2d_, depth_default_cube_;
+    VkSampler depth_default_sampler_ = VK_NULL_HANDLE;
     std::vector<uint64_t> bindless_key_;  // la clave del draw en curso (sin reservas por draw)
     struct HandleRun { uint32_t first, word; };
     struct HandleTable {
@@ -2871,6 +2874,12 @@ bool Executor::init() {
     si.magFilter = si.minFilter = VK_FILTER_LINEAR;
     si.maxLod = VK_LOD_CLAMP_NONE;
     vkCreateSampler(c->device, &si, nullptr, &default_sampler_);
+    si.magFilter = si.minFilter = VK_FILTER_NEAREST;
+    si.compareEnable = VK_TRUE;
+    si.compareOp = VK_COMPARE_OP_ALWAYS; // only an unresolved comparison resource, not a real shadow map
+    si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    if (vkCreateSampler(c->device, &si, nullptr, &depth_default_sampler_) != VK_SUCCESS)
+        NVN_LOG("SHADOW_DIAG cannot create fallback comparison sampler\n");
 
     // Textura de reserva (1x1 negra) para lo que el shader pide y no está enlazado.
     for (DefaultImages* group : {&sampled_defaults_, &storage_defaults_}) {
@@ -2888,6 +2897,17 @@ bool Executor::init() {
         init_default(group->three_d, kTarget3D);
         init_default(group->cube, kTargetCube);
     }
+    auto init_depth_default = [&](Texture& t, int target) {
+        t.desc.format = 0x32; // DEPTH16
+        t.desc.width = t.desc.height = t.desc.levels = 1;
+        t.desc.depth = target == kTargetCube ? 6 : 1;
+        t.desc.target = target;
+        t.layout = compute_layout(1, 1, 1, t.desc.depth, 1, 2, 1, 1, true, 2, false);
+        t.serial = next_texture_serial();
+    };
+    init_depth_default(depth_default_1d_, kTarget1D);
+    init_depth_default(depth_default_2d_, kTarget2D);
+    init_depth_default(depth_default_cube_, kTargetCube);
     const bool crumbs = NVN_FLAG("breadcrumbs") || NVN_FLAG("breadcrumbs_compute") || NVN_FLAG("breadcrumbs_light");
     if (crumbs || !NVN_FLAG("no_compute_fill")) crumb_init(crumbs);
     fill_quirk_ = crumb_map_ && !NVN_FLAG("no_compute_fill");
@@ -3012,6 +3032,21 @@ void Executor::begin() {
             VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, d->layers};
             vkCmdClearColorImage(cmd_, d->image, VK_IMAGE_LAYOUT_GENERAL, &black, 1, &range);
         }
+    }
+    bool initialized_depth = false;
+    for (Texture* d : {&depth_default_1d_, &depth_default_2d_, &depth_default_cube_}) {
+        if (d->image || !ensure_image(*d, cmd_)) continue;
+        VkClearDepthStencilValue clear{1.0f, 0};
+        VkImageSubresourceRange range{VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, d->layers};
+        vkCmdClearDepthStencilImage(cmd_, d->image, VK_IMAGE_LAYOUT_GENERAL, &clear, 1, &range);
+        initialized_depth = true;
+    }
+    if (initialized_depth) {
+        VkMemoryBarrier ready{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+        ready.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        ready.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        vkCmdPipelineBarrier(cmd_, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                             0, 1, &ready, 0, nullptr, 0, nullptr);
     }
     note_gpu_work();  // un command buffer nuevo: sin saber qué hubo antes (y lo de arriba)
 }
@@ -6997,15 +7032,37 @@ Texture* Executor::snapshot_texture(Texture& source) {
     return &dst;
 }
 
-VkImageView Executor::dummy_view(uint32_t texture_type, ViewUse use) {
+VkImageView Executor::dummy_view(uint32_t texture_type, ViewUse use, bool depth) {
     auto& group = use == ViewUse::Storage ? storage_defaults_ : sampled_defaults_;
     Texture* t = &group.two_d;
     TextureViewDesc v{};
     if (texture_type <= 1) t = &group.one_d;
     if (texture_type == 4) t = &group.three_d;
     if (texture_type == 5 || texture_type == 6) t = &group.cube;
+    if (depth && use == ViewUse::Sampled) {
+        if (texture_type <= 1) t = &depth_default_1d_;
+        else if (texture_type == 5 || texture_type == 6) t = &depth_default_cube_;
+        else t = &depth_default_2d_;
+        v.flags |= kViewDepthStencil;
+        v.depth_stencil_mode = 0;
+    }
     if (!select_shader_target(*t, texture_type, v)) return VK_NULL_HANDLE;
     return t->image ? view(*t, v, use) : VK_NULL_HANDLE;
+}
+
+VkSampler Executor::sampled_sampler(const Resource& r, Sampler* smp, bool missing) {
+    if (!r.is_depth) return sampler(smp);
+    if (!missing && smp && smp->desc.compare_mode) {
+        const VkSampler resolved = sampler(smp);
+        if (resolved && resolved != default_sampler_) return resolved;
+    }
+    static unsigned logged = 0;
+    if (!missing && logged < 32) {
+        ++logged;
+        NVN_LOG("SHADOW_DIAG invalid comparison sampler c%u[0x%x]; using valid fallback, original binding needs investigation\n",
+                r.cbuf_index, r.cbuf_offset);
+    }
+    return depth_default_sampler_;
 }
 
 void Executor::log_sampler_once(uint32_t id, const Sampler* smp, const char* why) {
@@ -7176,6 +7233,7 @@ VkDescriptorSet Executor::bindless_set(const ProgramStage* const* stages, VkDesc
                 mix(uint64_t{r.cbuf_offset} | uint64_t{r.size_shift} << 32 | uint64_t{r.shift_left} << 40 |
                     uint64_t{r.texture_type} << 48);
                 mix(uint64_t{r.handle_and_mask} | uint64_t{r.handle_or} << 32);
+                mix(uint64_t{r.is_depth} | uint64_t{sampler_no_shadows_} << 1 | uint64_t{sampler_compare_af_} << 2 | uint64_t{sampler_game_af_} << 3);
                 // the handle words themselves (the game rewrites a buffer in place between draws)
                 const uint64_t first_end = uint64_t{r.cbuf_offset} + sizeof(uint32_t);
                 if (!fast_words && bindless_ && u.address && u.size >= first_end) {
@@ -7212,9 +7270,10 @@ VkDescriptorSet Executor::bindless_set(const ProgramStage* const* stages, VkDesc
             total += r.count;
             uint32_t found = 0;
             std::string shown;  // DEPURACIÓN (traza): los primeros elementos resueltos
-            const VkImageView missing = dummy_view(r.texture_type);
+            const VkImageView missing = dummy_view(r.texture_type, ViewUse::Sampled, r.is_depth);
             if (!missing) return VK_NULL_HANDLE;
-            const VkSampler default_sample = sampler(nullptr);
+            const VkSampler default_sample = sampled_sampler(r, nullptr, true);
+            if (!default_sample) return VK_NULL_HANDLE;
             // Key each binding by runs of identical resolved descriptors. A run ends at an
             // exclusive array index. Expand the complete Vulkan array only on a cache miss.
             key.push_back((uint64_t{r.binding} << 32) | r.count);
@@ -7289,7 +7348,8 @@ VkDescriptorSet Executor::bindless_set(const ProgramStage* const* stages, VkDesc
                 const VkImageView iv = resolved_view ? resolved_view : missing;
                 if (loading_armed_ && attachments && t && iv && iv != missing)
                     check_loading_binding(*t, v, iv, s, r, k, smp);
-                const VkSampler sample = sampler(smp);
+                const VkSampler sample = sampled_sampler(r, smp, !resolved_view);
+                if (!sample) return VK_NULL_HANDLE;
                 entry = {masked, sample, iv, t != nullptr};
                 descriptor(k, sample, iv);
             }
@@ -9243,9 +9303,11 @@ void Executor::draw(const cmd::Draw& in) {
         if (loading_armed_ && iv)
             check_loading_binding(*t, b.view, iv, static_cast<uint32_t>(b.s), *b.r, 0, b.smp);
         if (!iv && shadow_diag_ && b.r->is_depth) ++shadow_fallback_;
-        if (!iv) iv = dummy_view(b.r->texture_type);
+        const bool missing = !iv;
+        if (missing) iv = dummy_view(b.r->texture_type, ViewUse::Sampled, b.r->is_depth);
         if (!iv) { skip_draw(8); return; }
-        const VkSampler sample = sampler(b.smp);
+        const VkSampler sample = sampled_sampler(*b.r, b.smp, missing);
+        if (!sample) { skip_draw(8); return; }
         if (dynamic) {
             contents.push_back(reinterpret_cast<uint64_t>(iv));
             contents.push_back(reinterpret_cast<uint64_t>(sample));
@@ -11427,9 +11489,12 @@ void Executor::dispatch(const cmd::Dispatch& v) {
         Texture* t = b.tex;
         VkImageView iv = image ? storage_view(b.tex, b.view, b.r->texture_type, b.storage_target)
                                : t && t->image ? view(*t, b.view, ViewUse::Sampled) : VK_NULL_HANDLE;
-        if (!image && !iv) iv = dummy_view(b.r->texture_type);
+        const bool missing = !iv;
+        if (!image && missing) iv = dummy_view(b.r->texture_type, ViewUse::Sampled, b.r->is_depth);
         if (!iv) return skipped("sin vista de imagen");
-        images.push_back({image ? VK_NULL_HANDLE : sampler(b.smp), iv, VK_IMAGE_LAYOUT_GENERAL});
+        const VkSampler sample = image ? VK_NULL_HANDLE : sampled_sampler(*b.r, b.smp, missing);
+        if (!image && !sample) return skipped("invalid comparison sampler");
+        images.push_back({sample, iv, VK_IMAGE_LAYOUT_GENERAL});
         VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
         w.dstSet = set;
         w.dstBinding = b.r->binding;
