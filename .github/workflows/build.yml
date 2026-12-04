@@ -32,6 +32,8 @@ jobs:
           timeout 30s build/host-tests/activity_state
           timeout 30s build/host-tests/screen_projection
           timeout 30s build/host-tests/texture_layout
+          g++ -std=c++20 -O2 -I runtime/src tools/tests/index_restart_test.cpp -o build/host-tests/index_restart
+          timeout 30s build/host-tests/index_restart
       - name: Android SDK packages
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
