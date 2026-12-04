@@ -1098,6 +1098,9 @@ final class SettingsMenu {
         flag(tr("Compile pipelines synchronously", "同步编译管线"),
                 tr("Diagnostic: wait for graphics pipelines instead of skipping draws while they compile. May cause initial stutter.", "诊断：等待图形管线编译，避免暂时跳过绘制。首次可能卡顿。"),
                 "no_async_pipelines", false);
+        flag(tr("Protect critical rendering passes", "保护关键渲染通道"),
+                tr("Wait for depth, stencil and transparency pipelines instead of dropping draws. Keep other compilation asynchronous.", "等待深度、模板和透明度管线，避免跳过绘制。其他管线仍可异步编译。"),
+                "allow_async_critical", true);
         note(tr("For testers: stand where the problem shows, tap Capture this frame, wait a few seconds, then Save the "
                 + "report and send the zip from your Download folder.", "在能看到问题的位置点「捕获当前帧」，稍等几秒，再保存报告。压缩包位于下载目录。") + (reportStatus != null ? "\n" + reportStatus : ""));
         action(tr("Capture this frame", "捕获当前帧"),
