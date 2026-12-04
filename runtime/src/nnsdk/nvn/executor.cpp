@@ -6720,6 +6720,24 @@ static uint32_t shader_handle(uint32_t word, const Resource& r) {
     return h | r.handle_or;
 }
 
+// A Dref instruction compares depth, never the stencil component of a combined image.
+// Apply the reflected shader intent before preparing contents, detecting feedback, or caching views.
+static void re6_depth_binding(const Resource& r, Texture* t, TextureViewDesc& v, Sampler* smp) {
+    if (r.kind != Resource::Texture || !r.is_depth) return;
+    const int old_mode = t ? ((v.flags & kViewDepthStencil) ? v.depth_stencil_mode : t->desc.depth_stencil_mode) : -1;
+    if (t) {
+        v.flags |= kViewDepthStencil;
+        v.depth_stencil_mode = 0;
+    }
+    static std::atomic<unsigned> logged{0};
+    if (logged.load(std::memory_order_relaxed) < 32 && logged.fetch_add(1, std::memory_order_relaxed) < 32) {
+        NVN_LOG("RE6 Dref binding: c%u[0x%x] texture format 0x%x size %dx%d mode %d -> depth sampler compare %d func %d\n",
+                r.cbuf_index, r.cbuf_offset, t ? unsigned(t->desc.format) : 0u,
+                t ? int(t->desc.width) : 0, t ? int(t->desc.height) : 0, old_mode,
+                smp ? int(smp->desc.compare_mode) : -1, smp ? int(smp->desc.compare_func) : -1);
+    }
+}
+
 bool Executor::resolve_handle(uint32_t word, const Resource& r, Texture*& tex, TextureViewDesc& v, Sampler*& smp,
                               const std::vector<TexturePoolEntry>* textures, const std::vector<ResourceRef<Sampler>>* samplers) {
     tex = nullptr;
@@ -6739,6 +6757,7 @@ bool Executor::resolve_handle(uint32_t word, const Resource& r, Texture*& tex, T
     if (samplers) {
         if (sampler_id < samplers->size()) smp = (*samplers)[sampler_id];
     } else if (st_.sampler_pool) smp = st_.sampler_pool->sampler_at(sampler_id);
+    re6_depth_binding(r, tex, v, smp);
     if (tex && (r.handle_or >> 20)) log_sampler_once(sampler_id, smp, "fijo del shader (bindless)");
     return tex != nullptr;
 }
@@ -6832,6 +6851,7 @@ bool Executor::prepare_shader_view(Texture& t, const TextureViewDesc& v, ViewUse
 bool Executor::prepare_shader_image(const ProgramStage& ps, BoundImage& b) {
     if (b.r->kind == Resource::Image) resolve_image(b.s, ps, *b.r, b.tex, b.view);
     else resolve_texture(b.s, *b.r, b.tex, b.view, b.smp);
+    re6_depth_binding(*b.r, b.tex, b.view, b.smp);
     if (!b.tex) return true;
     if (!select_shader_target(*b.tex, b.r->texture_type, b.view)) {
         b.tex = nullptr;
