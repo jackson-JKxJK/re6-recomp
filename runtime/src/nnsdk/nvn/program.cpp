@@ -900,7 +900,8 @@ int nvn::translate_or_queue(ProgramStage& stage) {
     if (stage.code) memcpy(&magic, reinterpret_cast<const void*>(stage.code), 4);
     if (stage.control) memcpy(&type, static_cast<const uint8_t*>(stage.control) + 0x714, 4);
     const bool compute = magic == nvnshader::kNvnComputeCodeMagic || (magic != nvnshader::kNvnCodeMagic && type == 5);
-    if (compute || !stage.control || NVN_FLAG("no_async_shaders")) return ensure_translated(stage), 0;
+    if (compute || !stage.control || NVN_FLAG("no_async_shaders") || NVN_FLAG("a840_safe_render"))
+        return ensure_translated(stage), 0;
     const uint64_t id = stage.code ^ (reinterpret_cast<uint64_t>(stage.control) * 0x9E3779B97F4A7C15ull);
     int state = 0;
     {
