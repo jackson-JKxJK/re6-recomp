@@ -458,7 +458,18 @@ bool translate_stage(nvn::ProgramStage& out, uint64_t previous_stores = ~0ull, i
     // Adreno"): el 512.863 de una Adreno 730 rechazaba (VK_ERROR_UNKNOWN) casi todos los pixel shaders que indexan esos
     // arrays, el 94 % de los que fallaban frente al 55 % de todos, con NonUniform o sin él. En la Adreno 650 (512.746),
     // donde se hicieron, van bien. <datos>/bindless_arrays: con ellos siempre (el menú de opciones: Gráficos).
-    options.bindless_arrays = !NVN_FLAG("no_bindless_arrays") && (NVN_FLAG("bindless_arrays") || !qualcomm_7xx_stock());
+    // Older Qualcomm 7xx drivers rejected arrays, but disabling them loses fixed
+    // sampler information in translated bindless shaders. On the 840, try the
+    // native descriptor path when nonuniform sampled images are supported.
+    // Explicit Off in Graphics still restores the older compatibility path.
+    const auto* gpu = nvn::vk();
+    const bool modern_qcom = gpu && qualcomm_7xx_stock() && strstr(gpu->props.deviceName, "840") &&
+                             gpu->nonuniform_sampled && !NVN_FLAG("no_nonuniform");
+    options.bindless_arrays = !NVN_FLAG("no_bindless_arrays") &&
+                             (NVN_FLAG("bindless_arrays") || !qualcomm_7xx_stock() || modern_qcom);
+    static std::atomic<bool> modern_qcom_logged{false};
+    if (modern_qcom && !modern_qcom_logged.exchange(true))
+        NVN_LOG("RE6 Adreno 840 stock: capability-gated bindless texture arrays, explicit off supported\n");
     // Memoria compartida privada de cada invocación (spill del compilador de NVN) a memoria local: el skinning de la cara
     // (793657b4f1e65631) salía NaN en el Adreno con esos stores a Workgroup en los casos de su switch.
     // <datos>/no_private_shared al traducir (al arrancar): se queda en Workgroup, como antes.
