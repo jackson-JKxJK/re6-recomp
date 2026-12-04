@@ -592,9 +592,56 @@ Id EmitImageSampleExplicitLod(EmitContext& ctx, IR::Inst* inst, const IR::Value&
     return is_integer ? ctx.OpBitcast(ctx.F32[4], result) : result;
 }
 
+// Work around Qualcomm's 2D depth-comparison path (Chromium issue 469328925).
+// Reconstruct the bilinear comparison at the base level from the four hardware
+// comparisons. Preserve array layer, depth reference and the comparison sampler.
+static Id QcomDepthCompare2D(EmitContext& ctx, IR::Inst* inst, const IR::Value& index,
+                             Id coords, Id dref) {
+    const auto info{inst->Flags<IR::TextureInstInfo>()};
+    const bool array = info.type == TextureType::ColorArray2D;
+    const auto f = ctx.F32[1];
+    const Id sampled{Texture(ctx, info, index)};
+    const Id size{ctx.OpImageQuerySizeLod(ctx.U32[array ? 3 : 2], TextureImage(ctx, info, index), ctx.u32_zero_value)};
+    const Id half{ctx.Const(0.5f)};
+    const Id one{ctx.Const(1.0f)};
+    Id uv[2], weight[2];
+    for (u32 i = 0; i < 2; ++i) {
+        const Id dim{ctx.OpConvertUToF(f, ctx.OpCompositeExtract(ctx.U32[1], size, i))};
+        const Id coord{ctx.OpCompositeExtract(f, coords, i)};
+        const Id pos{ctx.OpFSub(f, ctx.OpFMul(f, coord, dim), half)};
+        const Id base{ctx.OpFloor(f, pos)};
+        weight[i] = ctx.OpFSub(f, pos, base);
+        // Sample inside the same four-texel footprint, away from its rounding boundary.
+        uv[i] = ctx.OpFDiv(f, ctx.OpFAdd(f, base, one), dim);
+    }
+    const Id gather_coords = array
+        ? ctx.OpCompositeConstruct(ctx.F32[3], uv[0], uv[1], ctx.OpCompositeExtract(f, coords, 2u))
+        : ctx.OpCompositeConstruct(ctx.F32[2], uv[0], uv[1]);
+    const ImageOperands operands(ctx, IR::Value{}, IR::Value{});
+    const Id g{ctx.OpImageDrefGather(ctx.F32[4], sampled, gather_coords, dref,
+                                    operands.MaskOptional(), operands.Span())};
+    const auto mix = [&](Id a, Id b, Id t) {
+        return ctx.OpFAdd(f, ctx.OpFMul(f, a, ctx.OpFSub(f, one, t)), ctx.OpFMul(f, b, t));
+    };
+    const Id top{mix(ctx.OpCompositeExtract(f, g, 3u), ctx.OpCompositeExtract(f, g, 2u), weight[0])};
+    const Id bottom{mix(ctx.OpCompositeExtract(f, g, 0u), ctx.OpCompositeExtract(f, g, 1u), weight[0])};
+    return Decorate(ctx, inst, mix(top, bottom, weight[1]));
+}
+
+static bool CanQcomDepthCompare2D(EmitContext& ctx, IR::Inst* inst, const IR::Value& offset) {
+    const auto info{inst->Flags<IR::TextureInstInfo>()};
+    return ctx.profile.re6_qcom_depth_compare_2d &&
+           ctx.stage == Stage::Fragment &&
+           (info.type == TextureType::Color2D || info.type == TextureType::ColorArray2D) &&
+           !info.has_bias && !info.has_lod_clamp && offset.IsEmpty() &&
+           !inst->GetAssociatedPseudoOperation(IR::Opcode::GetSparseFromOp);
+}
+
 Id EmitImageSampleDrefImplicitLod(EmitContext& ctx, IR::Inst* inst, const IR::Value& index,
                                   Id coords, Id dref, Id bias_lc, const IR::Value& offset) {
     const auto info{inst->Flags<IR::TextureInstInfo>()};
+    if (CanQcomDepthCompare2D(ctx, inst, offset))
+        return QcomDepthCompare2D(ctx, inst, index, coords, dref);
     if (ctx.stage == Stage::Fragment) {
         const ImageOperands operands(ctx, info.has_bias != 0, false, info.has_lod_clamp != 0,
                                      bias_lc, offset);
@@ -616,6 +663,8 @@ Id EmitImageSampleDrefImplicitLod(EmitContext& ctx, IR::Inst* inst, const IR::Va
 Id EmitImageSampleDrefExplicitLod(EmitContext& ctx, IR::Inst* inst, const IR::Value& index,
                                   Id coords, Id dref, Id lod, const IR::Value& offset) {
     const auto info{inst->Flags<IR::TextureInstInfo>()};
+    if (lod.value == ctx.f32_zero_value.value && CanQcomDepthCompare2D(ctx, inst, offset))
+        return QcomDepthCompare2D(ctx, inst, index, coords, dref);
     const ImageOperands operands(ctx, false, true, false, lod, offset);
     return Emit(&EmitContext::OpImageSparseSampleDrefExplicitLod,
                 &EmitContext::OpImageSampleDrefExplicitLod, ctx, inst, ctx.F32[1],
