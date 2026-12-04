@@ -141,6 +141,16 @@ final class Ini {
         save();
     }
 
+    // One-time geometry migration; leave the user's later A/B choice intact.
+    void applyA840GeometryDefaults() {
+        if (folder == null) return;
+        load();
+        if (values.containsKey("re6_a840_geometry_v1")) return;
+        if (!values.containsKey("re6_strict_geometry")) values.put("re6_strict_geometry", "1");
+        values.put("re6_a840_geometry_v1", "1");
+        save();
+    }
+
     String get(String name) {
         return values.get(name);
     }
