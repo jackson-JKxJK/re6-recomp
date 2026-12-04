@@ -1702,6 +1702,9 @@ private:
         ++shadow_reads_;
         if (!t) ++shadow_missing_;
         if (!smp || !smp->desc.compare_mode) ++shadow_no_compare_;
+        // Most bindings are repeated every draw. Only calculate the view range
+        // for the bounded detail sample or for a potentially invalid aspect.
+        if (shadow_detail_budget_ >= 96 && (!t || !t->image || (t->aspect & VK_IMAGE_ASPECT_DEPTH_BIT))) return;
         const auto range = t && t->image ? view_range(*t, v, ViewUse::Sampled) : VkImageSubresourceRange{};
         if (t && t->image && !(range.aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT)) ++shadow_bad_aspect_;
         if (shadow_detail_budget_ < 96) {
@@ -5363,6 +5366,8 @@ VkSampler Executor::sampler(Sampler* s) {
     // Startup-only: sampler objects are cached for the life of the process.
     // Restrict the workaround to depth comparison, never regular material textures.
     static const bool safe_shadows = nnsdk::ini::on("re6_shadow_safe");
+    static const bool smooth_shadow_log = [] { NVN_LOG("RE6 shadow filtering: %s\n", nnsdk::ini::on("re6_shadow_safe") ? "point compatibility" : "game original"); return true; }();
+    (void)smooth_shadow_log;
     const bool safe_compare = safe_shadows && d.compare_mode != 0;
     static const bool ultra_textures = nnsdk::ini::on("re6_texture_ultra");
     static const bool high_textures = nnsdk::ini::on("re6_texture_af8");
