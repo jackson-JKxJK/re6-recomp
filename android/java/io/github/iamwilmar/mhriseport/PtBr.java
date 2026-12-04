@@ -497,6 +497,10 @@ final class PtBr {
         STRINGS.put("Capture shadow problem", "Capturar problema das sombras");
         STRINGS.put("Capture the next frame including depth and shadow maps. Return here and save the report afterwards.", "Captura o próximo quadro, incluindo mapas de profundidade e sombras. Volte aqui e salve o relatório depois.");
     }
+    static {
+        STRINGS.put("Strict geometry (Adreno 840)", "Precisão de geometria (Adreno 840)");
+        STRINGS.put("Recheck vertex and index data on each draw instead of trusting earlier checks. May reduce FPS. Restart required.", "Reconfere vértices e índices a cada desenho, sem confiar em verificações anteriores. Pode reduzir os FPS. Requer reiniciar.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
