@@ -1684,6 +1684,36 @@ private:
         return true;
     }
     bool shadow_skip_logged_ = false;
+    bool shadow_diag_ = false;
+    uint64_t shadow_attempts_ = 0, shadow_pending_ = 0, shadow_skips_ = 0, shadow_off_ = 0;
+    uint64_t shadow_reads_ = 0, shadow_missing_ = 0, shadow_no_compare_ = 0, shadow_bad_aspect_ = 0;
+    uint64_t shadow_writes_ = 0, shadow_feedback_ = 0, shadow_fallback_ = 0;
+    uint32_t shadow_detail_budget_ = 0;
+    std::chrono::steady_clock::time_point shadow_diag_at_{};
+    bool depth_only_target() const {
+        if (!st_.rt.depth) return false;
+        for (int k = 0; k < st_.rt.count && k < 8; ++k)
+            if (st_.rt.colors[k]) return false;
+        return true;
+    }
+    void shadow_binding_diag(const Resource& r, Texture* t, const TextureViewDesc& v, Sampler* smp) {
+        if (!shadow_diag_ || r.kind != Resource::Texture || !r.is_depth) return;
+        ++shadow_reads_;
+        if (!t) ++shadow_missing_;
+        if (!smp || !smp->desc.compare_mode) ++shadow_no_compare_;
+        const auto range = t && t->image ? view_range(*t, v, ViewUse::Sampled) : VkImageSubresourceRange{};
+        if (t && t->image && !(range.aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT)) ++shadow_bad_aspect_;
+        if (shadow_detail_budget_ < 96) {
+            ++shadow_detail_budget_;
+            NVN_LOG("SHADOW_DIAG read frame=%llu c%u[0x%x] type=%u tex=%llu guest_fmt=0x%x vk_fmt=%d size=%dx%d aspect=0x%x mip=%u+%u layer=%u+%u compare=%d func=%d version=%llu\n",
+                    (unsigned long long)frame_, r.cbuf_index, r.cbuf_offset, r.texture_type,
+                    t ? (unsigned long long)t->serial : 0ull, t ? unsigned(t->desc.format) : 0u,
+                    t ? int(t->vk_format) : 0, t ? int(t->desc.width) : 0, t ? int(t->desc.height) : 0,
+                    unsigned(range.aspectMask), range.baseMipLevel, range.levelCount, range.baseArrayLayer, range.layerCount,
+                    smp ? int(smp->desc.compare_mode) : -1, smp ? int(smp->desc.compare_func) : -1,
+                    t ? (unsigned long long)t->content_version : 0ull);
+        }
+    }
     VkSampleCountFlagBits rp_samples_ = VK_SAMPLE_COUNT_1_BIT;
     VkRect2D rp_area_{};          // renderArea del pase abierto
     bool rp_area_full_ = true;    // ...y si es el framebuffer entero
@@ -2245,6 +2275,16 @@ private:
     std::atomic<bool> virtual_pending_{false};
     bool cpu_publication_ok_ = true;
     void record_texture_write(Texture& t, const VkImageSubresourceRange& range, const char* what) {
+        if (shadow_diag_ && (range.aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT)) {
+            ++shadow_writes_;
+            if (shadow_detail_budget_ < 96) {
+                ++shadow_detail_budget_;
+                NVN_LOG("SHADOW_DIAG write frame=%llu tex=%llu fmt=%d size=%dx%d mip=%u+%u layer=%u+%u reason=%s\n",
+                        (unsigned long long)frame_, (unsigned long long)t.serial, int(t.vk_format),
+                        int(t.desc.width), int(t.desc.height), range.baseMipLevel, range.levelCount,
+                        range.baseArrayLayer, range.layerCount, what);
+            }
+        }
         const uint32_t levels = upload_levels(t), layers = upload_layers(t);
         const size_t slots = size_t{levels} * layers;
         DirtyLevels* dirty = nullptr;
@@ -2717,6 +2757,7 @@ private:
     void skip_draw(int why) {
         skipped_draws_++;
         skipped_why_[why]++;
+        if (shadow_diag_ && depth_only_target()) ++shadow_skips_;
         if (frame_ == trace_frame_)  // (diagnosis: which traced draw was dropped, and why)
             NVN_LOG("F   draw %llu NOT DRAWN: %s\n", static_cast<unsigned long long>(traced_draws_), kSkipWhy[why]);
     }
@@ -3850,6 +3891,7 @@ void Executor::read_flags() {
     // Compatibility mode: preserve attachment contents and explicit NVN ordering.
     // Keep compression, resolution and normal resource caches unchanged.
     const bool stable = NVN_FLAG("a840_safe_render");
+    shadow_diag_ = !NVN_FLAG("no_re6_shadow_log");
     opt_.clear_diferido = !stable && !NVN_FLAG("no_deferred_clear");
     opt_.rt_igual = !NVN_FLAG("no_same_rt");
     opt_.barrera_perezosa = !stable && !NVN_FLAG("no_lazy_barrier");
@@ -6763,6 +6805,7 @@ bool Executor::resolve_handle(uint32_t word, const Resource& r, Texture*& tex, T
         if (sampler_id < samplers->size()) smp = (*samplers)[sampler_id];
     } else if (st_.sampler_pool) smp = st_.sampler_pool->sampler_at(sampler_id);
     re6_depth_binding(r, tex, v, smp);
+    shadow_binding_diag(r, tex, v, smp);
     if (tex && (r.handle_or >> 20)) log_sampler_once(sampler_id, smp, "fijo del shader (bindless)");
     return tex != nullptr;
 }
@@ -6857,6 +6900,7 @@ bool Executor::prepare_shader_image(const ProgramStage& ps, BoundImage& b) {
     if (b.r->kind == Resource::Image) resolve_image(b.s, ps, *b.r, b.tex, b.view);
     else resolve_texture(b.s, *b.r, b.tex, b.view, b.smp);
     re6_depth_binding(*b.r, b.tex, b.view, b.smp);
+    shadow_binding_diag(*b.r, b.tex, b.view, b.smp);
     if (!b.tex) return true;
     if (!select_shader_target(*b.tex, b.r->texture_type, b.view)) {
         b.tex = nullptr;
@@ -6885,7 +6929,10 @@ Texture* Executor::sample_source(Texture& source, const TextureViewDesc& v, View
     auto overlaps = [&](Texture* target, const TextureViewDesc& av) {
         return target == &source && ranges_overlap(view_range(source, v, use), view_range(source, av, ViewUse::Attachment));
     };
-    if (overlaps(attachments.depth, attachments.depth_view)) return snapshot_texture(source);
+    if (overlaps(attachments.depth, attachments.depth_view)) {
+        if (shadow_diag_) ++shadow_feedback_;
+        return snapshot_texture(source);
+    }
     for (int i = 0; i < attachments.count; ++i)
         if (overlaps(attachments.colors[i], attachments.color_views[i])) return snapshot_texture(source);
     return &source;
@@ -7225,6 +7272,7 @@ VkDescriptorSet Executor::bindless_set(const ProgramStage* const* stages, VkDesc
                     }
                 }
                 const VkImageView resolved_view = t && t->image ? view(*t, v, ViewUse::Sampled) : VK_NULL_HANDLE;
+                if (shadow_diag_ && r.is_depth && !resolved_view) ++shadow_fallback_;
                 const VkImageView iv = resolved_view ? resolved_view : missing;
                 if (loading_armed_ && attachments && t && iv && iv != missing)
                     check_loading_binding(*t, v, iv, s, r, k, smp);
@@ -8339,6 +8387,7 @@ uint64_t Executor::repeat_key_of(const cmd::Draw& d) const {
 }
 
 void Executor::draw(const cmd::Draw& in) {
+    if (shadow_diag_ && depth_only_target()) ++shadow_attempts_;
     if (draw_frame_ != frame_) draw_frame_ = frame_, frame_draw_ = 0;
     else frame_draw_++;
     diag_no_cull_ = NVN_FLAG("no_cull") || (frame_draw_ >= cull_range_a_.load(std::memory_order_relaxed) &&
@@ -8352,6 +8401,7 @@ void Executor::draw(const cmd::Draw& in) {
     if (st_.pending_stages) {  // a shader of this program is still translating in the background (translate_or_queue)
         g_drop_stats.draws_skipped.fetch_add(1, std::memory_order_relaxed);
         pending_skips_++;
+        if (shadow_diag_ && depth_only_target()) ++shadow_pending_;
         if (frame_ == trace_frame_) NVN_LOG("F   draw NOT DRAWN: shader still translating\n");
         return;
     }
@@ -8370,6 +8420,7 @@ void Executor::draw(const cmd::Draw& in) {
     }
     const VkContext& context = *vk();
     if (shadow_pass() && NVN_FLAG("no_shadows")) {
+        if (shadow_diag_) ++shadow_off_;
         if (!shadow_skip_logged_) {
             shadow_skip_logged_ = true;
             NVN_LOG("shadows off (<datos>/no_shadows): skipping shadow map draws (%ux%u, %u layers)\n",
@@ -9165,6 +9216,7 @@ void Executor::draw(const cmd::Draw& in) {
         VkImageView iv = t && t->image ? view(*t, b.view, ViewUse::Sampled) : VK_NULL_HANDLE;
         if (loading_armed_ && iv)
             check_loading_binding(*t, b.view, iv, static_cast<uint32_t>(b.s), *b.r, 0, b.smp);
+        if (!iv && shadow_diag_ && b.r->is_depth) ++shadow_fallback_;
         if (!iv) iv = dummy_view(b.r->texture_type);
         if (!iv) { skip_draw(8); return; }
         const VkSampler sample = sampler(b.smp);
@@ -12756,7 +12808,8 @@ void Executor::live_diagnosis() {
     const bool log = NVN_FLAG("log_skips");
     const auto now = std::chrono::steady_clock::now();
     const bool log_now = log && now - diag_at_ >= std::chrono::seconds(1);
-    if (off == buffer_cache_.off && lazy == buffer_cache_.lazy && lazy_tex == lazy_textures_ && !log_now) return;
+    const bool shadow_now = !NVN_FLAG("no_re6_shadow_log") && now - shadow_diag_at_ >= std::chrono::seconds(5);
+    if (off == buffer_cache_.off && lazy == buffer_cache_.lazy && lazy_tex == lazy_textures_ && !log_now && !shadow_now) return;
     std::lock_guard lock(g_mutex);
     if (off != buffer_cache_.off || lazy != buffer_cache_.lazy || lazy_tex != lazy_textures_)
         NVN_LOG("diagnosis: vertex cache %s, lazy vertices %s, lazy textures %s\n", off ? "off" : "on", lazy ? "on" : "off",
@@ -12764,6 +12817,16 @@ void Executor::live_diagnosis() {
     buffer_cache_.off = off;
     buffer_cache_.lazy = lazy;
     lazy_textures_ = lazy_tex;
+    if (shadow_now) {
+        shadow_diag_at_ = now;
+        NVN_LOG("SHADOW_DIAG 5s frame=%llu depth_draw_attempts=%llu skipped=%llu pending_shader=%llu shadows_disabled=%llu depth_writes=%llu dref_reads=%llu missing_texture=%llu no_compare_sampler=%llu bad_aspect=%llu dummy_views=%llu depth_feedback=%llu\n",
+                (unsigned long long)frame_, (unsigned long long)shadow_attempts_, (unsigned long long)shadow_skips_,
+                (unsigned long long)shadow_pending_, (unsigned long long)shadow_off_, (unsigned long long)shadow_writes_,
+                (unsigned long long)shadow_reads_, (unsigned long long)shadow_missing_, (unsigned long long)shadow_no_compare_,
+                (unsigned long long)shadow_bad_aspect_, (unsigned long long)shadow_fallback_, (unsigned long long)shadow_feedback_);
+        shadow_attempts_ = shadow_skips_ = shadow_pending_ = shadow_off_ = shadow_writes_ = 0;
+        shadow_reads_ = shadow_missing_ = shadow_no_compare_ = shadow_bad_aspect_ = shadow_fallback_ = shadow_feedback_ = 0;
+    }
     if (!log_now) return;
     diag_at_ = now;
     std::string why;
