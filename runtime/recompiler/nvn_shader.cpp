@@ -480,6 +480,7 @@ bool translate(const uint8_t* code, size_t max_size, const Options& options, Tra
         profile.warp_size_potentially_larger_than_guest = options.subgroup_size > 32;
         profile.max_subgroup_size = options.subgroup_size;
         profile.has_broken_spirv_subgroup_shuffle = options.broken_subgroup_shuffle;
+        profile.re6_qcom_depth_compare_2d = options.qcom_depth_compare_2d;
         profile.has_broken_spirv_unreachable = options.broken_unreachable;
         profile.has_broken_pack_half = options.broken_pack_half;
         profile.support_sampled_image_array_nonuniform_indexing = options.nonuniform_indexing;
