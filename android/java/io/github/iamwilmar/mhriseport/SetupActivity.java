@@ -463,6 +463,7 @@ public final class SetupActivity extends Activity {
             if (isPocoF8Ultra()) {
                 if (SettingsMenu.turnip(this)) launchIni.applyAdreno840Defaults();
                 launchIni.applyA840SafeRender();
+                launchIni.applyA840ShadowDefaults();
             }
             try {
                 ModFiles.prepareForLaunch(data);
