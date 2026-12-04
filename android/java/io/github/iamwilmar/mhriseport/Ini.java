@@ -60,6 +60,29 @@ final class Ini {
         save();
     }
 
+    // Ultra uses supported renderer controls, not MH Rise-only memory patches.
+    // Migrate once so subsequent manual choices are never overwritten.
+    void applyRe6Ultra(boolean force) {
+        if (folder == null) return;
+        load();
+        if (!force && values.containsKey("re6_ultra_initialized")) return;
+        for (String key : new String[]{"resolution_240", "resolution_360", "resolution_432", "resolution_480",
+                "resolution_540", "resolution_576", "resolution_648", "resolution_720", "resolution_900", "resolution_1080",
+                "aspect_4_3", "aspect_21_9", "aspect_16_10", "aspect_stretch", "low_end", "fast_textures",
+                "print_every_2", "fast_depth", "no_af", "game_af", "bc_astc", "no_shadows", "no_readback_copies",
+                "no_alpha_test", "no_depth_bias"}) {
+            values.put(key, "0");
+            new File(folder, key).delete();
+        }
+        // lowEnd() parses the value; 0 means off. Preserve the selected FPS, driver and diagnostic flags.
+        for (String key : new String[]{"low_end_prev_res", "low_end_prev_fps", "low_end_prev_fast"})
+            values.remove(key);
+        for (String key : new String[]{"resolution_2608x1200", "aspect_fit", "cutout", "re6_texture_ultra",
+                "no_lazy_textures", "no_bindless_memo", "re6_ultra_initialized", "opt_display_initialized"})
+            values.put(key, "1");
+        save();
+    }
+
     // A/B compatibility profile for RE6 black flashing surfaces. Existing runtime switches;
     // no shader binaries or game data are modified. Leave alpha tests and depth bias enabled.
     void applyTextureStability(boolean force, boolean conservativeTiles) {
