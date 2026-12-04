@@ -475,12 +475,8 @@ final class PtBr {
     }
     static {
         STRINGS.put("Graphics quality", "Qualidade gráfica");
-        STRINGS.put("Apply Ultra graphics", "Aplicar gráficos no Ultra");
-        STRINGS.put("2608 × 1200, full-screen fit, up to 16x texture filtering and shadows enabled. Restart required.", "2608 × 1200, tela cheia, filtragem de texturas de até 16x e sombras ativadas. Requer reiniciar.");
         STRINGS.put("Display and resolution", "Tela e resolução");
         STRINGS.put("Resolution, aspect ratio, FPS and performance overlay.", "Resolução, proporção da tela, FPS e monitor de desempenho.");
-        STRINGS.put("Ultra texture filtering (up to 16x)", "Filtragem de texturas Ultra (até 16x)");
-        STRINGS.put("Sharper mipmapped material textures at oblique angles. Limited by GPU support; does not change shadow samplers or source textures. Restart required.", "Texturas de materiais mais nítidas em ângulos inclinados. Limitada pelo suporte da GPU; não altera as sombras nem as texturas originais. Requer reiniciar.");
     }
     static {
         STRINGS.put("Display and FPS", "Tela e FPS");
@@ -500,6 +496,16 @@ final class PtBr {
     static {
         STRINGS.put("Strict geometry (Adreno 840)", "Precisão de geometria (Adreno 840)");
         STRINGS.put("Recheck vertex and index data on each draw instead of trusting earlier checks. May reduce FPS. Restart required.", "Reconfere vértices e índices a cada desenho, sem confiar em verificações anteriores. Pode reduzir os FPS. Requer reiniciar.");
+    }
+    static {
+        STRINGS.put("RE6 · Crimson", "RE6 · Carmesim");
+        STRINGS.put("Advanced graphics", "Gráficos avançados");
+        STRINGS.put("Driver workarounds, geometry and shader diagnostics.", "Compatibilidade do driver, geometria e diagnóstico de shaders.");
+        STRINGS.put("Shadow filtering", "Filtragem de sombras");
+        STRINGS.put("Original uses the game's soft shadow filter. Point compatibility can show square edges. Restart required.", "Original mantém a filtragem suave do jogo. A compatibilidade por pontos pode produzir bordas quadradas. Requer reiniciar.");
+        STRINGS.put("Original / smooth", "Original / suave");
+        STRINGS.put("Point compatibility", "Compatibilidade por pontos");
+        STRINGS.put("How shaders read many of the game's textures. Auto detects driver capabilities; Off is a compatibility test if the game draws black. Restart required.", "Controla como os shaders leem as texturas. Automático detecta os recursos do driver; desligue para testar caso apareçam áreas pretas. Requer reiniciar.");
     }
     static String get(String english) {
         String value = STRINGS.get(english);
