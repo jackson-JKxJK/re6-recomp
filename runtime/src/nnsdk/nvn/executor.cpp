@@ -3847,30 +3847,33 @@ bool Executor::run(const std::vector<const CommandList*>& lists) {
 }
 
 void Executor::read_flags() {
-    opt_.clear_diferido = !NVN_FLAG("no_deferred_clear");
+    // Compatibility mode: preserve attachment contents and explicit NVN ordering.
+    // Keep compression, resolution and normal resource caches unchanged.
+    const bool stable = NVN_FLAG("a840_safe_render");
+    opt_.clear_diferido = !stable && !NVN_FLAG("no_deferred_clear");
     opt_.rt_igual = !NVN_FLAG("no_same_rt");
-    opt_.barrera_perezosa = !NVN_FLAG("no_lazy_barrier");
-    opt_.solo_escritos = !NVN_FLAG("no_written_only");
-    opt_.store_ops = !NVN_FLAG("no_store_ops");
-    opt_.area = !NVN_FLAG("no_area");
+    opt_.barrera_perezosa = !stable && !NVN_FLAG("no_lazy_barrier");
+    opt_.solo_escritos = !stable && !NVN_FLAG("no_written_only");
+    opt_.store_ops = !stable && !NVN_FLAG("no_store_ops");
+    opt_.area = !stable && !NVN_FLAG("no_area");
     opt_.ubwc = !NVN_FLAG("no_ubwc");  // solo para las imágenes que se creen a partir de ahora
-    pass_end_is_barrier_ = NVN_FLAG("tight_barriers_pass");
-    merge_passes_ = NVN_FLAG("merged_passes");
-    async_pipelines_ = !NVN_FLAG("no_async_pipelines") && !serial_pipelines_;
+    pass_end_is_barrier_ = !stable && NVN_FLAG("tight_barriers_pass");
+    merge_passes_ = !stable && NVN_FLAG("merged_passes");
+    async_pipelines_ = !stable && !NVN_FLAG("no_async_pipelines") && !serial_pipelines_;
     low_table_ = !NVN_FLAG("no_low_table");
     separate_tables_ = !NVN_FLAG("no_split_tables");
     scan_per_pass_ = NVN_FLAG("inspect_per_pass");
     // A full barrier with nothing recorded since the last one orders nothing; the driver still drains the GPU and
     // flushes its caches for it (on Turnip, a wait for idle each). About half of the ~250 a frame in MH Rise are those.
     // Off by default (Settings → Performance → Skip empty GPU barriers: <datos>/tight_barriers).
-    skip_redundant_barriers_ = pass_end_is_barrier_ || NVN_FLAG("tight_barriers");
+    skip_redundant_barriers_ = !stable && (pass_end_is_barrier_ || NVN_FLAG("tight_barriers"));
     // NVN's barrier takes bits: 0x1-0x8 order work (primitives, fragments, fragments of the same tile, indirect data),
     // 0x10-0x80 only invalidate the GPU's caches (textures, shader code, texture descriptors, ZCull). With
     // <datos>/barrier_bits (off by default) they count: one that orders nothing is dropped (the caches it names don't
     // exist here as such; our uploads and descriptor writes bring their own barriers), and one that only orders
     // fragments (0x2/0x4, without 0x1 or 0x8) waits for the fragment stages and not for everything. On Turnip that's
     // the difference between a cache flush and a wait for idle. In a hunt that's over half of the ~200 a frame.
-    skip_unordered_barriers_ = NVN_FLAG("barrier_bits");
+    skip_unordered_barriers_ = !stable && NVN_FLAG("barrier_bits");
     recycle_overlays_ = !NVN_FLAG("no_overlay_gaps");
     patch_overlays_ = !NVN_FLAG("no_patch_overlays");
     keep_gpu_overlays_ = !NVN_FLAG("no_keep_overlays");
