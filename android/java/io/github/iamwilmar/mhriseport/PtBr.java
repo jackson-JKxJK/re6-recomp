@@ -469,6 +469,10 @@ final class PtBr {
         STRINGS.put("Stable rendering (Adreno 840)", "Renderização estável (Adreno 840)");
         STRINGS.put("Preserve render targets and full barriers; wait for shaders and pipelines. May reduce FPS. Restart to compare.", "Preserva os alvos de renderização e as barreiras completas; aguarda shaders e pipelines. Pode reduzir os FPS. Reinicie para comparar.");
     }
+    static {
+        STRINGS.put("Compatible shadow filtering", "Filtragem de sombras compatível");
+        STRINGS.put("Use simple depth comparison filtering without anisotropy. Shadows remain enabled; edges may be sharper. Restart required.", "Usa filtragem simples de comparação de profundidade, sem anisotropia. Mantém as sombras; as bordas podem ficar mais definidas. Requer reiniciar.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
