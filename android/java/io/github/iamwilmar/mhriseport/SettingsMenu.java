@@ -247,9 +247,8 @@ final class SettingsMenu {
         }
         switch (section) {
             case 0:
-                header(tr("Graphics quality", "画质"));
                 buildResolution();
-                pageRow(tr("Display and resolution", "显示与分辨率"), tr("Resolution, aspect ratio, FPS and performance overlay.", "分辨率、宽高比、帧率及性能监视。"), this::buildDisplay);
+                pageRow(tr("Display and FPS", "显示与帧率"), tr("Screen options, FPS limit and performance overlay.", "显示选项、帧率限制及性能监视。"), this::buildDisplay);
                 pageRow(tr("GPU driver", "GPU 驱动"), tr("Which Vulkan driver the game uses.", "游戏使用的 Vulkan 驱动。"), this::buildDriver);
                 buildGraphics();
                 header(tr("More", "更多"));
