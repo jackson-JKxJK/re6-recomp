@@ -50,6 +50,7 @@
 #include "nnsdk/nvn/pipeline_compiler.h"
 #include "nnsdk/nvn/queue_state.h"
 #include "nnsdk/nvn/count_check.h"
+#include "nnsdk/nvn/index_restart.h"
 #include "nnsdk/watch.h"
 #include "nnsdk/nvn/present_image.h"
 #include "nnsdk/nvn/present_rotate.h"
@@ -740,6 +741,16 @@ bool watch_candidate(const Texture& t, bool changed_before) {
     return changed_before || std::max(t.desc.levels, 1) == 1;
 }
 
+static bool uses_primitive_restart(int primitive, int index_type, bool enabled) {
+    if (!enabled || index_type < 0 || primitive == 7) return false;
+    const VkPrimitiveTopology topology = vk_topology(primitive);
+    return topology == VK_PRIMITIVE_TOPOLOGY_LINE_STRIP ||
+           topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP ||
+           topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN ||
+           topology == VK_PRIMITIVE_TOPOLOGY_LINE_STRIP_WITH_ADJACENCY ||
+           topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP_WITH_ADJACENCY;
+}
+
 class BufferCache {
 public:
     struct Entry {
@@ -785,10 +796,10 @@ public:
 
     // Devuelve la entrada vigente para [address, address+size), o nullptr si el rango es dinámico o
     // no cabe. index_type >= 0: índices (los de 8 bits se amplían a 16) y se guarda el índice máximo.
-    const Entry* get(uint64_t address, size_t size, int index_type, uint64_t submit) {
+    const Entry* get(uint64_t address, size_t size, int index_type, uint64_t submit, bool restart = false) {
         if (!address || !size || size > kStagingChunk || off) return nullptr;
         if (prof) prof->lookups++;
-        Entry& e = entry(address, (uint64_t{static_cast<uint32_t>(index_type + 1)} << 56) | size);
+        Entry& e = entry(address, (uint64_t{static_cast<uint32_t>(index_type + 1)} << 56) | (uint64_t{restart} << 55) | size);
         if (e.dynamic) return nullptr;
         if (!strict && e.buffer && e.checked == submit) return &e;
         // The same 255 checks in a row and not watched (small): its hash only every 16 submissions (about 3 frames).
@@ -840,10 +851,10 @@ public:
         }
         g.used += out;
         if (index_type == 0)
-            for (size_t k = 0; k < size; k++) reinterpret_cast<uint16_t*>(a.data)[k] = src[k];
+            expand_index8(src, reinterpret_cast<uint16_t*>(a.data), size, restart);
         else
             memcpy(a.data, src, size);
-        if (index_type >= 0) index_range(src, size, index_type, &e.min_index, &e.max_index);
+        if (index_type >= 0) guest_index_bounds(src, size, index_type, restart, &e.min_index, &e.max_index);
         e.buffer = a.buffer;
         e.offset = a.offset;
         e.hash = h;
@@ -906,23 +917,6 @@ public:
         front_epoch_++;
         full_ = false;
         reset_frame_ = frame;
-    }
-    // Menor y mayor índice (sin el de reinicio de primitiva); sin ninguno, lo > hi.
-    static void index_range(const uint8_t* p, size_t size, int type, uint32_t* lo, uint32_t* hi) {
-        uint32_t a = ~0u, b = 0;
-        if (type == 0) {
-            for (size_t k = 0; k < size; k++) a = std::min<uint32_t>(a, p[k]), b = std::max<uint32_t>(b, p[k]);
-        } else if (type == 1) {
-            const auto* q = reinterpret_cast<const uint16_t*>(p);
-            for (size_t k = 0; k < size / 2; k++)
-                if (q[k] != 0xFFFF) a = std::min<uint32_t>(a, q[k]), b = std::max<uint32_t>(b, q[k]);
-        } else {
-            const auto* q = reinterpret_cast<const uint32_t*>(p);
-            for (size_t k = 0; k < size / 4; k++)
-                if (q[k] != 0xFFFFFFFF) a = std::min(a, q[k]), b = std::max(b, q[k]);
-        }
-        *lo = a;
-        *hi = b;
     }
 
 private:
@@ -7669,12 +7663,7 @@ VkPipeline Executor::pipeline(const cmd::Draw& d, VkRenderPass rp, Layout& l, ui
     // Reinicio de primitiva: Vulkan 1.1 no lo admite en listas (y en ellas no hace nada visible: el índice de todo unos
     // no se dibuja igual) y siempre usa el índice de todo unos.
     {
-        const VkPrimitiveTopology topology = d.primitive == 7 ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST : vk_topology(d.primitive);
-        const bool strip = topology == VK_PRIMITIVE_TOPOLOGY_LINE_STRIP || topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP ||
-                           topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN ||
-                           topology == VK_PRIMITIVE_TOPOLOGY_LINE_STRIP_WITH_ADJACENCY ||
-                           topology == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP_WITH_ADJACENCY;
-        key.primitive_restart = st_.primitive_restart && strip && d.index_type >= 0;
+        key.primitive_restart = uses_primitive_restart(d.primitive, d.index_type, st_.primitive_restart);
         key.patch_size = static_cast<uint8_t>(std::min<uint32_t>(st_.patch_size, 255));
         const uint32_t all_ones = d.index_type == 0 ? 0xFFu : d.index_type == 1 ? 0xFFFFu : 0xFFFFFFFFu;
         static int logged = 0;
@@ -8913,9 +8902,10 @@ void Executor::draw(const cmd::Draw& in) {
             NVN_LOG("F indirecto en la GPU con índices de la CPU: %zu bytes desde %#llx\n", index_bytes,
                     static_cast<unsigned long long>(d.index_address));
     }
+    const bool index_restart = uses_primitive_restart(d.primitive, d.index_type, st_.primitive_restart);
     const BufferCache::Entry* cached_indices =
         indices && !gpu_index && d.primitive != 7 && index_bytes
-            ? buffer_cache_.get(d.index_address, index_bytes, d.index_type, submit_index_)
+            ? buffer_cache_.get(d.index_address, index_bytes, d.index_type, submit_index_, index_restart)
             : nullptr;
     VkBuffer host_index = VK_NULL_HANDLE;  // ese rango, si cambia demasiado para la caché: copia directa
     VkDeviceSize host_index_offset = 0;
@@ -8943,7 +8933,7 @@ void Executor::draw(const cmd::Draw& in) {
             lo = cached_indices->min_index;
             hi = cached_indices->max_index;
         } else {
-            BufferCache::index_range(indices, index_bytes, d.index_type, &lo, &hi);
+            guest_index_bounds(indices, index_bytes, d.index_type, index_restart, &lo, &hi);
         }
         if (lo > hi) lo = hi = 0;
         if (d.base_vertex >= 0) {
@@ -9668,7 +9658,7 @@ void Executor::draw(const cmd::Draw& in) {
         Staging::Alloc al = staging_->alloc(VkDeviceSize{out_size} * d.count, 16);
         if (!al.data) return;
         if (d.index_type == 0)
-            for (int k = 0; k < d.count; k++) reinterpret_cast<uint16_t*>(al.data)[k] = indices[k];
+            expand_index8(indices, reinterpret_cast<uint16_t*>(al.data), d.count, index_restart);
         else
             memcpy(al.data, indices, VkDeviceSize{isize} * d.count);
         bind_index(al.buffer, al.offset, d.index_type == 2 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
