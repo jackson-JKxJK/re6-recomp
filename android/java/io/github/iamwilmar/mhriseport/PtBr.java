@@ -473,6 +473,15 @@ final class PtBr {
         STRINGS.put("Compatible shadow filtering", "Filtragem de sombras compatível");
         STRINGS.put("Use simple depth comparison filtering without anisotropy. Shadows remain enabled; edges may be sharper. Restart required.", "Usa filtragem simples de comparação de profundidade, sem anisotropia. Mantém as sombras; as bordas podem ficar mais definidas. Requer reiniciar.");
     }
+    static {
+        STRINGS.put("Graphics quality", "Qualidade gráfica");
+        STRINGS.put("Apply Ultra graphics", "Aplicar gráficos no Ultra");
+        STRINGS.put("2608 × 1200, full-screen fit, up to 16x texture filtering and shadows enabled. Restart required.", "2608 × 1200, tela cheia, filtragem de texturas de até 16x e sombras ativadas. Requer reiniciar.");
+        STRINGS.put("Display and resolution", "Tela e resolução");
+        STRINGS.put("Resolution, aspect ratio, FPS and performance overlay.", "Resolução, proporção da tela, FPS e monitor de desempenho.");
+        STRINGS.put("Ultra texture filtering (up to 16x)", "Filtragem de texturas Ultra (até 16x)");
+        STRINGS.put("Sharper mipmapped material textures at oblique angles. Limited by GPU support; does not change shadow samplers or source textures. Restart required.", "Texturas de materiais mais nítidas em ângulos inclinados. Limitada pelo suporte da GPU; não altera as sombras nem as texturas originais. Requer reiniciar.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
