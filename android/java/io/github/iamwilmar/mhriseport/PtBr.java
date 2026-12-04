@@ -465,6 +465,10 @@ final class PtBr {
         STRINGS.put("Exact buffer validation", "Validação completa dos buffers");
         STRINGS.put("Check every byte of large cached buffers instead of sampling. Tests intermittent black polygons; may use more CPU. Restart required.", "Confere todos os bytes dos buffers grandes em vez de amostras. Testa polígonos pretos intermitentes; pode aumentar o uso da CPU. Requer reiniciar.");
     }
+    static {
+        STRINGS.put("Stable rendering (Adreno 840)", "Renderização estável (Adreno 840)");
+        STRINGS.put("Preserve render targets and full barriers; wait for shaders and pipelines. May reduce FPS. Restart to compare.", "Preserva os alvos de renderização e as barreiras completas; aguarda shaders e pipelines. Pode reduzir os FPS. Reinicie para comparar.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
