@@ -50,11 +50,11 @@ uint32_t find_memory(uint32_t bits, VkMemoryPropertyFlags props) {
     return UINT32_MAX;
 }
 
-constexpr uint32_t kW = 44, kH = 26;       // en píxeles del swapchain (1920x1080): solo el número, que no estorbe
+constexpr uint32_t kW = 98, kH = 32;       // compact FPS card, including three-digit values
 constexpr int32_t kX = 8, kY = 8;          // esquina superior izquierda
 // The overlay with its other lines: a box at most this big (scale-2 text, 12 x 20 pixels a character and a line)
 constexpr uint32_t kStatsW = 360, kStatsH = 170;
-constexpr int kStatsLine = 20, kStatsPad = 8, kStatsLines = 8;
+constexpr int kStatsLine = 18, kStatsPad = 8, kStatsLines = 8;
 std::atomic<int> g_building{0};  // pipelines in the background threads (shader_queued / shader_done)
 // El panel de ajustes (ver hud.h): un cajón que sale del borde derecho, de un tercio del ancho de la pantalla y toda su
 // altura, con una fila por ajuste.
@@ -98,6 +98,11 @@ constexpr Rgba kBack{12, 12, 14, 255};
 constexpr Rgba kGood{80, 210, 110, 255}, kWarn{235, 195, 60, 255}, kBad{235, 80, 70, 255};
 constexpr Rgba kEdge{58, 58, 66, 255}, kText{232, 232, 238, 255}, kOff{74, 74, 84, 255}, kKnob{240, 240, 244, 255};
 constexpr Rgba kDim{150, 150, 160, 255}, kLine{34, 34, 40, 255};
+// Match the minimal DSO/Leon touch overlay. Only the performance cards use these colors.
+// vkCmdCopyBufferToImage replaces pixels (it does not alpha-blend), so use opaque colors.
+constexpr Rgba kPerfBack{16, 24, 32, 255}, kPerfEdge{107, 159, 200, 255};
+constexpr Rgba kPerfText{226, 237, 247, 255}, kPerfMuted{142, 167, 187, 255};
+constexpr Rgba kPerfLine{48, 73, 94, 255}, kPerfAccent{185, 228, 255, 255};
 
 // Los textos del panel, en español si el sistema está en español y en inglés si no.
 bool spanish() {
@@ -635,10 +640,7 @@ private:
         int n = 0;
         const int target = generated_.empty() ? 30 : 60;
         const Rgba fps_color = shown_ >= target - 1 ? kGood : shown_ >= target * 5 / 6 ? kWarn : kBad;
-        if (generated_.empty()) snprintf(lines[n].text, sizeof lines[n].text, "%d FPS", std::min(shown_, 999));
-        else snprintf(lines[n].text, sizeof lines[n].text, "%d FPS  %d REAL", std::min(shown_, 999),
-                      static_cast<int>(reals_.size()));
-        lines[n++].color = fps_color;
+        // FPS has its own larger header; the remaining rows respect the existing overlay switches.
         if (!NVN_FLAG("no_hud_frametime")) {
             snprintf(lines[n].text, sizeof lines[n].text, "%.1f MS  1%% LOW %.0f", frame_ms_, low_fps_);
             lines[n++].color = kText;
@@ -677,67 +679,73 @@ private:
         }
         size_t longest = 0;
         for (int k = 0; k < n; k++) longest = std::max(longest, strlen(lines[k].text));
-        const int w = std::min<int>(kStatsW, static_cast<int>(longest) * 12 - 2 + 2 * kStatsPad);
-        const int h = std::min<int>(kStatsH, n * kStatsLine + 2 * kStatsPad - 6);
-        const auto put = [&](int x, int y, Rgba c) {
+        const int w = std::min<int>(kStatsW, std::max<int>(generated_.empty() ? 184 : 250,
+                                static_cast<int>(longest) * 12 + 2 * kStatsPad));
+        const int h = std::min<int>(kStatsH, 34 + n * kStatsLine + kStatsPad);
+        const auto put = [&](int x, int y, Rgba color) {
             if (x < 0 || y < 0 || x >= w || y >= h) return;
-            px[y * static_cast<int>(kStatsW) + x] = bgra ? Rgba{c.b, c.g, c.r, c.a} : c;
+            px[y * static_cast<int>(kStatsW) + x] = bgra ? Rgba{color.b, color.g, color.r, color.a} : color;
         };
         for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) put(x, y, kBack);
+            for (int x = 0; x < w; x++)
+                put(x, y, x == 0 || y == 0 || x == w - 1 || y == h - 1 ? kPerfEdge : kPerfBack);
+        char fps[8];
+        snprintf(fps, sizeof fps, "%d", std::clamp(shown_, 0, 999));
+        draw_perf_text(put, kStatsPad, 6, 3, fps, kPerfAccent);
+        const int label_x = kStatsPad + static_cast<int>(strlen(fps)) * 18 + 5;
+        draw_perf_text(put, label_x, 11, 2, "FPS", fps_color == kGood ? kPerfMuted : fps_color);
+        if (!generated_.empty()) {
+            char real[24];
+            snprintf(real, sizeof real, "%d REAL", static_cast<int>(reals_.size()));
+            draw_perf_text(put, w - kStatsPad - static_cast<int>(strlen(real)) * 12, 11, 2, real, kPerfMuted);
+        }
+        if (n) for (int x = kStatsPad; x < w - kStatsPad; ++x) put(x, 32, kPerfLine);
         for (int k = 0; k < n; k++) {
-            int x = kStatsPad;
-            const int y = kStatsPad + k * kStatsLine;
-            for (const char* s = lines[k].text; *s; s++, x += 12) {
-                const Glyph* g = nullptr;
-                for (const Glyph& f : kFont)
-                    if (f.c == *s) g = &f;
-                if (!g) continue;  // (a space)
-                for (int r = 0; r < 7; r++)
-                    for (int b = 0; b < 5; b++)
-                        if (g->rows[r] & (0x10 >> b))
-                            for (int yy = 0; yy < 2; yy++)
-                                for (int xx = 0; xx < 2; xx++) put(x + b * 2 + xx, y + r * 2 + yy, lines[k].color);
-            }
+            Rgba color = lines[k].color;
+            if (color.r == kText.r && color.g == kText.g && color.b == kText.b) color = kPerfText;
+            if (color.r == kDim.r && color.g == kDim.g && color.b == kDim.b) color = kPerfMuted;
+            draw_perf_text(put, kStatsPad, 36 + k * kStatsLine, 2, lines[k].text, color);
         }
         *bw = static_cast<uint32_t>(w);
         *bh = static_cast<uint32_t>(h);
     }
 
-    void draw(Rgba* px, bool bgra) {
-        const auto put = [&](int x, int y, Rgba c) {
-            if (x < 0 || y < 0 || x >= static_cast<int>(kW) || y >= static_cast<int>(kH)) return;
-            px[y * kW + x] = bgra ? Rgba{c.b, c.g, c.r, c.a} : c;
-        };
-        const auto rect = [&](int x0, int y0, int w, int h, Rgba c) {
-            for (int y = y0; y < y0 + h; y++)
-                for (int x = x0; x < x0 + w; x++) put(x, y, c);
-        };
-        const auto text = [&](int x, int y, int scale, const char* s, Rgba c) {
-            for (; *s; s++, x += 6 * scale) {
-                const Glyph* g = nullptr;
-                for (const Glyph& f : kFont)
-                    if (f.c == *s) g = &f;
-                if (!g) continue;
-                for (int r = 0; r < 7; r++)
-                    for (int b = 0; b < 5; b++)
-                        if (g->rows[r] & (0x10 >> b)) rect(x + b * scale, y + r * scale, scale, scale, c);
-            }
-        };
-        rect(0, 0, kW, kH, kBack);
+    template<class Put>
+    static void draw_perf_text(const Put& put, int x, int y, int scale, const char* s, Rgba color) {
+        for (; *s; ++s, x += 6 * scale) {
+            const Glyph* g = nullptr;
+            for (const Glyph& f : kFont) if (f.c == *s) { g = &f; break; }
+            if (!g) continue;
+            for (int r = 0; r < 7; ++r)
+                for (int b = 0; b < 5; ++b)
+                    if (g->rows[r] & (0x10 >> b))
+                        for (int yy = 0; yy < scale; ++yy)
+                            for (int xx = 0; xx < scale; ++xx)
+                                put(x + b * scale + xx, y + r * scale + yy, color);
+        }
+    }
 
-        // El número cambia cuatro veces por segundo, para que se pueda leer.
+    void draw(Rgba* px, bool bgra) {
+        const auto put = [&](int x, int y, Rgba color) {
+            if (x < 0 || y < 0 || x >= static_cast<int>(kW) || y >= static_cast<int>(kH)) return;
+            px[y * kW + x] = bgra ? Rgba{color.b, color.g, color.r, color.a} : color;
+        };
+        for (int y = 0; y < static_cast<int>(kH); ++y)
+            for (int x = 0; x < static_cast<int>(kW); ++x)
+                put(x, y, x == 0 || y == 0 || x == static_cast<int>(kW) - 1 ||
+                    y == static_cast<int>(kH) - 1 ? kPerfEdge : kPerfBack);
         if (last_real_ - text_at_ > 250000000 || !text_at_) {
             text_at_ = last_real_;
             shown_ = static_cast<int>(reals_.size() + generated_.size());
         }
-        // Verde a su ritmo (30, o 60 con LSFG), amarillo si se queda corto, rojo si va mal.
         const int target = generated_.empty() ? 30 : 60;
-        const Rgba color = shown_ >= target - 1 ? kGood : shown_ >= target * 5 / 6 ? kWarn : kBad;
+        const Rgba color = shown_ >= target - 1 ? kPerfMuted : shown_ >= target * 5 / 6 ? kWarn : kBad;
         char line[8];
-        snprintf(line, sizeof line, "%d", std::min(shown_, 99));
-        const int width = static_cast<int>(strlen(line)) * 6 * 3 - 3;
-        text((static_cast<int>(kW) - width) / 2, 3, 3, line, color);
+        snprintf(line, sizeof line, "%d", std::clamp(shown_, 0, 999));
+        const int digits = static_cast<int>(strlen(line));
+        const int x = (static_cast<int>(kW) - (digits * 18 + 4 + 36)) / 2;
+        draw_perf_text(put, x, 6, 3, line, kPerfAccent);
+        draw_perf_text(put, x + digits * 18 + 4, 10, 2, "FPS", color);
     }
 
     std::shared_ptr<Buffer> panel_;
