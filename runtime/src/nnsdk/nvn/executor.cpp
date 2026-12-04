@@ -5310,12 +5310,16 @@ VkImageView Executor::view(Texture& t, const TextureViewDesc& v, ViewUse use, Im
 VkSampler Executor::sampler(Sampler* s) {
     if (!s) return default_sampler_;
     const SamplerDesc& d = s->desc;
+    // Startup-only: sampler objects are cached for the life of the process.
+    // Restrict the workaround to depth comparison, never regular material textures.
+    static const bool safe_shadows = nnsdk::ini::on("re6_shadow_safe");
+    const bool safe_compare = safe_shadows && d.compare_mode != 0;
     // Comparación (las sombras: el 268 de los mapas de sombra de MH Rise, LINEAR_MIPMAP_NEAREST con 1x): sin el 4x mínimo
     // de abajo, con el anisotrópico que pida el juego, como Eden (TSCEntry::MaxAnisotropy: 1x si depth_compare_enabled y
     // el juego no pide más). Cómo filtra el Adreno una comparación con anisotrópico es cosa del driver: sospechoso de las
     // sombras de árboles a cuadros de las Ruinas (sin probar aún en la Flip). <datos>/af_compare en vivo: el de
     // antes, en su propio VkSampler (vk_af).
-    const bool legacy_af = d.compare_mode != 0 && sampler_compare_af_;
+    const bool legacy_af = d.compare_mode != 0 && sampler_compare_af_ && !safe_compare;
     // <datos>/game_af (en vivo, para medir): sin el 4x mínimo de abajo, solo el anisotrópico que pide el juego, en el
     // otro VkSampler (vk_af, que en los que no son de comparación no se usaba). Cuesta GPU en los pases con muchas texturas
     // (el de la escena a 960x540); la nitidez del suelo en ángulo baja a la de la consola.
@@ -5353,6 +5357,14 @@ VkSampler Executor::sampler(Sampler* s) {
         af = std::min(af, vk()->props.limits.maxSamplerAnisotropy);
         si.anisotropyEnable = af > 1.0f && !NVN_FLAG("no_af") ? VK_TRUE : VK_FALSE;
         si.maxAnisotropy = si.anisotropyEnable ? af : 1.0f;
+    }
+    if (safe_compare) {
+        // Avoid hardware PCF/anisotropic and mip interpolation on the comparison path.
+        // Keep the game's compare function, addressing, border and LOD limits.
+        si.anisotropyEnable = VK_FALSE;
+        si.maxAnisotropy = 1.0f;
+        si.minFilter = si.magFilter = VK_FILTER_NEAREST;
+        si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
     }
     si.compareEnable = d.compare_mode != 0;
     si.compareOp = lit ? VK_COMPARE_OP_ALWAYS : vk_compare_op(d.compare_func);
@@ -5400,7 +5412,21 @@ VkSampler Executor::sampler(Sampler* s) {
                     si.maxAnisotropy, legacy_af ? " (af_compare)" : "");
     }
     LoadTimer timer(*this, kLdSampler);
-    if (vkCreateSampler(vk()->device, &si, nullptr, &out) != VK_SUCCESS) {
+    VkResult result = vkCreateSampler(vk()->device, &si, nullptr, &out);
+    if (result != VK_SUCCESS && si.compareEnable) {
+        // A regular color sampler is not a valid replacement for a Dref sampler.
+        // Retry using core sampler state, preserving the requested comparison.
+        si.pNext = nullptr;
+        si.anisotropyEnable = VK_FALSE;
+        si.maxAnisotropy = 1.0f;
+        si.minFilter = si.magFilter = VK_FILTER_NEAREST;
+        si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+        if (si.borderColor == VK_BORDER_COLOR_FLOAT_CUSTOM_EXT)
+            si.borderColor = bc[0] > 0.5f ? VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE : VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK;
+        NVN_LOG("shadow sampler retry: original result %d, compare %d\n", int(result), int(si.compareOp));
+        result = vkCreateSampler(vk()->device, &si, nullptr, &out);
+    }
+    if (result != VK_SUCCESS) {
         out = VK_NULL_HANDLE;
         return default_sampler_;
     }
