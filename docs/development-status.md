@@ -32,3 +32,11 @@ No driver original, sem instalação externa, reproduzir a introdução sem gran
 
 ## Bloqueios
 Sem acesso direto a um POCO F8 Ultra, ao jogo em execução ou aos logs gerados no aparelho; sem agentes independentes permanentes. A ferramenta GitHub permite editar código e consultar CI, mas não executar o jogo. O protocolo recebido termina no início da seção FORGE; AGENTS.md registra o conteúdo disponível e critérios operacionais, não afirma reproduzir seções ausentes.
+
+## Evidência de vídeo — 2026-12-04
+Gravação 980020.mp4 fornecida pelo proprietário (174,6 s, HEVC, 2608×1200). Revisão por amostragem a cada cinco segundos e sequências a cada 250 ms nos trechos 45–47, 50–52, 120–122, 125–127 e 165–167 s (não todos os frames). O driver e o SHA do APK não são identificáveis na gravação.
+- 45–52 s: regiões grandes e escuras do cenário da abertura aparecem/desaparecem abruptamente; créditos e sobreposição Android continuam visíveis. Registrar RE6-005 (P0, aberto): possível corrupção de passe, attachment, dados de geometria ou iluminação; não restringir ao shadow map.
+- 120–127 s: variação de iluminação e regiões escuras no braço; luz da cena também varia, portanto nem toda mudança é necessariamente defeito.
+- 165–167 s: personagem muito escuro no interior; sem referência do original não é possível classificar a iluminação como incorreta.
+- Overlay DEBUG ON SLOW visível; valores de FPS variam por trecho. Não usar a gravação como benchmark controlado.
+Próximo passo: relatório mhrise-report.zip capturado durante a abertura ou na cena da personagem, com GPU/driver, configurações, logs e render targets. Inspecionar primeiro as dependências de passe, preservação de attachments e leitura de overlays, separadamente da filtragem de sombras. Nenhuma nova mudança gráfica especulativa nesta revisão.
