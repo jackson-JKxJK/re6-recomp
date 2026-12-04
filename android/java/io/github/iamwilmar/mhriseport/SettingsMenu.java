@@ -61,7 +61,7 @@ final class SettingsMenu {
         PANEL = c[0]; ROW = c[1]; EDGE = c[2]; GOLD = c[3]; CREAM = c[4]; DIM = c[5]; RED = c[6]; GREEN = c[7];
     }
 
-    private static int section = 0;  // last one opened (for the life of the process)
+    private int section = 0;  // always open the gear menu on Graphics
 
     private final GameActivity activity;
     private final Controls cfg;
@@ -185,7 +185,7 @@ final class SettingsMenu {
 
     // The tabs (the last, Credits & Licenses, quieter); a row with "›" opens a page one level down
     private String[] sectionNames() {
-        return new String[] {tr("Controls", "操作"), tr("Graphics & Audio", "画面与声音"), tr("Gameplay", "游戏"),
+        return new String[] {tr("Graphics", "图形"), tr("Controls", "操作"), tr("Gameplay", "游戏"),
                 tr("Multiplayer", "联机"), tr("Mods & Cheats", "模组与金手指"), tr("System", "系统"),
                 tr("Credits & Licenses", "鸣谢与许可")};
     }
@@ -247,18 +247,22 @@ final class SettingsMenu {
         }
         switch (section) {
             case 0:
-                buildTouch();
+                header(tr("Graphics quality", "画质"));
+                action(tr("Apply Ultra graphics", "应用极高画质"),
+                        tr("2608 × 1200, full-screen fit, up to 16x texture filtering and shadows enabled. Restart required.",
+                                "2608 × 1200、全屏适配、最高 16x 纹理过滤并启用阴影。需要重启。"),
+                        () -> { ini.applyRe6Ultra(true); changed(); build(); });
+                pageRow(tr("Display and resolution", "显示与分辨率"), tr("Resolution, aspect ratio, FPS and performance overlay.", "分辨率、宽高比、帧率及性能监视。"), this::buildDisplay);
+                pageRow(tr("GPU driver", "GPU 驱动"), tr("Which Vulkan driver the game uses.", "游戏使用的 Vulkan 驱动。"), this::buildDriver);
+                buildGraphics();
                 header(tr("More", "更多"));
-                pageRow(tr("Combos", "组合键"), tr("Buttons that press several at once.", "一次按下多个键的组合按键。"), this::buildCombos);
-                pageRow(tr("Controller", "实体手柄"), tr("A game controller: dead zones, triggers, button mapping.", "实体手柄：死区、扳机、按键映射。"), this::buildController);
+                pageRow(tr("Frame generation", "帧生成"), tr("Frames made between the game's.", "在游戏帧之间插入生成的帧。"), this::buildFrameGen);
+                pageRow(tr("Filters", "滤镜"), tr("The VHS and PS1 looks and the colour filter.", "录像带滤镜、PS1 风格滤镜与色彩滤镜。"), this::buildFilters);
                 break;
             case 1:
-                buildLowEnd();
-                buildDisplay();
-                header(tr("More", "更多"));
-                pageRow(tr("Filters", "滤镜"), tr("The VHS and PS1 looks and the colour filter.", "录像带滤镜、PS1 风格滤镜与色彩滤镜。"), this::buildFilters);
-                pageRow(tr("Graphics", "图形"), tr("Effects, detail and textures.", "特效、细节与纹理。"), this::buildGraphics);
-                pageRow(tr("Frame generation", "帧生成"), tr("Frames made between the game's.", "在游戏帧之间插入生成的帧。"), this::buildFrameGen);
+                pageRow(tr("Controller", "实体手柄"), tr("A game controller: dead zones, triggers, button mapping.", "实体手柄：死区、扳机、按键映射。"), this::buildController);
+                pageRow(tr("Combos", "组合键"), tr("Buttons that press several at once.", "一次按下多个键的组合按键。"), this::buildCombos);
+                buildTouch();
                 break;
             case 2:
                 buildAim();
@@ -271,11 +275,9 @@ final class SettingsMenu {
             case 3: buildMultiplayer(); break;
             case 4: buildMods(); break;
             case 5:
-                buildMenuSettings();
-                header(tr("More", "更多"));
-                pageRow(tr("GPU driver", "GPU 驱动"), tr("Which Vulkan driver the game uses.", "游戏使用的 Vulkan 驱动。"), this::buildDriver);
-                pageRow(tr("Performance", "性能"), tr("GPU work, memory and shaders.", "GPU 负载、内存与着色器。"), this::buildPerformance);
+                pageRow(tr("Performance", "性能"), tr("GPU work, memory and shaders.", "GPU 负载、内存与着色器。"), () -> { buildLowEnd(); buildPerformance(); });
                 pageRow(tr("Debug", "调试"), tr("Logs, bug reports and workarounds.", "日志、问题报告与兼容选项。"), this::buildDebug);
+                buildMenuSettings();
                 break;
             default: buildCredits(); break;
         }
@@ -571,6 +573,10 @@ final class SettingsMenu {
         flag(tr("Anisotropic filtering", "各向异性过滤"),
                 tr("Sharper floors and walls at an angle in the distance. Off: a little cheaper for a weak GPU.", "让远处倾斜的地面与墙面更清晰。关闭可略微降低 GPU 负载。"),
                 "no_af", true);
+        flag(tr("Ultra texture filtering (up to 16x)", "极高纹理过滤（最高 16x）"),
+                tr("Sharper mipmapped material textures at oblique angles. Limited by GPU support; does not change shadow samplers or source textures. Restart required.",
+                        "提高斜视角下多级材质纹理的清晰度。受 GPU 支持限制，不修改阴影采样器或原始纹理。需要重启。"),
+                "re6_texture_ultra", false);
         if ((gpu.eds || gpu.vids) && gpu.qualcommStock) {  // (the runtime keeps them off there: nvn/vk.cpp)
             header(tr("Extensions", "扩展"));
             note(tr("Extended dynamic state and vertex input dynamic state stay off on Qualcomm's own driver: it draws "
@@ -2457,7 +2463,7 @@ final class SettingsMenu {
         "no_shuffle_qualcomm", "no_spirv_opt_brx", "no_tess", "tess_accurate", "tess_fast", "no_area", "no_deferred_clear", "no_store_ops", "no_ubwc", "no_warmup", "perf_stats", "resolution_240", "resolution_360",
         "resolution_432", "resolution_480", "resolution_576", "resolution_648", "resolution_720", "resolution_540", "resolution_900", "resolution_1080", "resolution_2608x1200", "shadow_cache",
         "shadow_half", "shadow_quarter", "short_subgroups", "single_thread_pipelines", "small_object_culling",
-        "no_vertex_cache", "no_lazy_vertices", "exact_buffer_hash", "a840_safe_render", "re6_shadow_safe", "log_skips", "no_lazy_textures", "no_bindless_memo", "print_every_2", "tight_barriers_pass", "no_split_overlays", "no_depth_bias", "no_alpha_test", "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
+        "no_vertex_cache", "no_lazy_vertices", "exact_buffer_hash", "a840_safe_render", "re6_shadow_safe", "re6_texture_ultra", "game_af", "log_skips", "no_lazy_textures", "no_bindless_memo", "print_every_2", "tight_barriers_pass", "no_split_overlays", "no_depth_bias", "no_alpha_test", "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
     };
 
     private boolean has(String name) {
