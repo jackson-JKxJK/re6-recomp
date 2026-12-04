@@ -5315,6 +5315,7 @@ VkSampler Executor::sampler(Sampler* s) {
     static const bool safe_shadows = nnsdk::ini::on("re6_shadow_safe");
     const bool safe_compare = safe_shadows && d.compare_mode != 0;
     static const bool ultra_textures = nnsdk::ini::on("re6_texture_ultra");
+    static const bool high_textures = nnsdk::ini::on("re6_texture_af8");
     // Comparación (las sombras: el 268 de los mapas de sombra de MH Rise, LINEAR_MIPMAP_NEAREST con 1x): sin el 4x mínimo
     // de abajo, con el anisotrópico que pida el juego, como Eden (TSCEntry::MaxAnisotropy: 1x si depth_compare_enabled y
     // el juego no pide más). Cómo filtra el Adreno una comparación con anisotrópico es cosa del driver: sospechoso de las
@@ -5356,8 +5357,8 @@ VkSampler Executor::sampler(Sampler* s) {
         float af = d.max_anisotropy;
         if (mip_linear && !game_af && (!d.compare_mode || legacy_af)) af = std::max(af, 4.0f);
         // Only ordinary linearly filtered mipmapped samplers, not Dref, point sampling or min/max reduction.
-        if (ultra_textures && mip_linear && si.magFilter == VK_FILTER_LINEAR && !d.compare_mode && !d.reduction && !game_af)
-            af = std::max(af, 16.0f);
+        if ((ultra_textures || high_textures) && mip_linear && si.magFilter == VK_FILTER_LINEAR && !d.compare_mode && !d.reduction && !game_af)
+            af = std::max(af, ultra_textures ? 16.0f : 8.0f);
         af = std::min(af, vk()->props.limits.maxSamplerAnisotropy);
         si.anisotropyEnable = af > 1.0f && !NVN_FLAG("no_af") ? VK_TRUE : VK_FALSE;
         si.maxAnisotropy = si.anisotropyEnable ? af : 1.0f;
