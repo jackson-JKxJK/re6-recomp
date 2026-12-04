@@ -482,6 +482,14 @@ final class PtBr {
         STRINGS.put("Ultra texture filtering (up to 16x)", "Filtragem de texturas Ultra (até 16x)");
         STRINGS.put("Sharper mipmapped material textures at oblique angles. Limited by GPU support; does not change shadow samplers or source textures. Restart required.", "Texturas de materiais mais nítidas em ângulos inclinados. Limitada pelo suporte da GPU; não altera as sombras nem as texturas originais. Requer reiniciar.");
     }
+    static {
+        STRINGS.put("Display and FPS", "Tela e FPS");
+        STRINGS.put("Screen options, FPS limit and performance overlay.", "Opções de tela, limite de FPS e monitor de desempenho.");
+        STRINGS.put("Game / 4x minimum", "Padrão do jogo / mínimo 4x");
+        STRINGS.put("Texture sharpness at oblique angles. Higher levels use more GPU bandwidth. Does not change shadow samplers. Restart required.", "Nitidez das texturas em ângulos inclinados. Níveis maiores consomem mais largura de banda da GPU. Não altera os filtros das sombras. Requer reiniciar.");
+        STRINGS.put("Qualcomm shadow compatibility", "Compatibilidade de sombras Qualcomm");
+        STRINGS.put("Alternative 2D shadow comparison on the proprietary Adreno 840 driver. Restart required.", "Comparação alternativa de sombras 2D no driver original da Adreno 840. Requer reiniciar.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
