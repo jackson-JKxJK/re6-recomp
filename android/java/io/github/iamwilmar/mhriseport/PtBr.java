@@ -457,6 +457,10 @@ final class PtBr {
         STRINGS.put("Compile pipelines synchronously", "Compilar pipelines de forma síncrona");
         STRINGS.put("Diagnostic: wait for graphics pipelines instead of skipping draws while they compile. May cause initial stutter.", "Diagnóstico: aguarda a compilação das pipelines gráficas em vez de ignorar desenhos. Pode causar travamentos breves no início.");
     }
+    static {
+        STRINGS.put("Protect critical rendering passes", "Proteger passes gráficos críticos");
+        STRINGS.put("Wait for depth, stencil and transparency pipelines instead of dropping draws. Keep other compilation asynchronous.", "Aguarda as pipelines de profundidade, stencil e transparência em vez de pular desenhos. Mantém as demais em compilação assíncrona.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
