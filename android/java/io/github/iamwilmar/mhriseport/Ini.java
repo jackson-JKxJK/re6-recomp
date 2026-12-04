@@ -151,6 +151,19 @@ final class Ini {
         save();
     }
 
+    // Replace the old experimental point-filter default with the game's own PCF.
+    // Keep saved graphics choices, custom driver installations and all game data.
+    void applyA840RefinedDefaults() {
+        if (folder == null) return;
+        load();
+        if (values.containsKey("re6_a840_refined_v1")) return;
+        values.put("re6_shadow_safe", "0");
+        values.put("verbose_log", "0");
+        values.put("log_skips", "0");
+        values.put("re6_a840_refined_v1", "1");
+        save();
+    }
+
     String get(String name) {
         return values.get(name);
     }
