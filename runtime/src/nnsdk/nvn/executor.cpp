@@ -8978,6 +8978,16 @@ void Executor::draw(const cmd::Draw& in) {
     if (p != bound_graphics_) {  // seguidos con el mismo estado: sin volver a enlazarlo
         vkCmdBindPipeline(cmd_, VK_PIPELINE_BIND_POINT_GRAPHICS, p);
         bound_graphics_ = p;
+        // Qualcomm Vulkan drivers can lose dynamic depth/stencil/bias state
+        // on a graphics pipeline bind (see BananaNative issue/PR #653).
+        // Replay the complete dynamic state on the next draw; all graphics
+        // pipelines here declare the applicable states dynamic.
+        dynamic_valid_ = false;
+        static bool replay_logged = false;
+        if (!replay_logged) {
+            replay_logged = true;
+            NVN_LOG("RE6 shadow diagnostic: replay dynamic graphics state after pipeline bind\n");
+        }
         if (prof_timing_) fine_.pipe_binds++;
     }
     prof_split(3, prof_s);
