@@ -120,6 +120,16 @@ final class Ini {
         save();
     }
 
+    // One-time, restart-only A/B profile for Adreno shadow comparison.
+    void applyA840ShadowDefaults() {
+        if (folder == null) return;
+        load();
+        if (values.containsKey("opt_a840_shadow_v1")) return;
+        if (!values.containsKey("re6_shadow_safe")) values.put("re6_shadow_safe", "1");
+        values.put("opt_a840_shadow_v1", "1");
+        save();
+    }
+
     String get(String name) {
         return values.get(name);
     }
