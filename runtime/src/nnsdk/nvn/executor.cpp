@@ -683,7 +683,7 @@ uint64_t range_hash(const uint8_t* p, size_t size) {
     // Large buffers were checked using only 64 bytes per 2 KiB. A CPU update
     // between samples can silently leave an old GPU overlay or vertex buffer valid.
     // Latch this mode for the entire process so every cached hash uses the same algorithm.
-    static const bool exact = nnsdk::ini::on("exact_buffer_hash");
+    static const bool exact = nnsdk::ini::on("exact_buffer_hash") || nnsdk::ini::on("re6_strict_geometry");
     if (size <= 16 * 1024 || exact) {
         mix(p, size);
     } else {
@@ -761,6 +761,7 @@ public:
     static constexpr size_t kWatchMin = 16 * 1024;
     static constexpr uint8_t kWatchAfter = 2;
     bool watch = false;
+    bool strict = false; // validate CPU geometry for each draw, including within a submission
     bool lazy = true;  // stable ranges hashed less often (get)
     bool off = false;  // <data>/no_vertex_cache (live, diagnosis): nothing cached, every range copied at each draw
     // RAM: el Adreno no tiene memoria propia. Tiene que caber lo que se dibuja en un frame: con 128 MB, en la
@@ -789,10 +790,10 @@ public:
         if (prof) prof->lookups++;
         Entry& e = entry(address, (uint64_t{static_cast<uint32_t>(index_type + 1)} << 56) | size);
         if (e.dynamic) return nullptr;
-        if (e.buffer && e.checked == submit) return &e;
+        if (!strict && e.buffer && e.checked == submit) return &e;
         // The same 255 checks in a row and not watched (small): its hash only every 16 submissions (about 3 frames).
         // <datos>/no_lazy_vertices: every submission, as before.
-        if (lazy && e.buffer && !e.watched && e.stable >= 255 && submit - e.checked < 16) return &e;
+        if (!strict && lazy && e.buffer && !e.watched && e.stable >= 255 && submit - e.checked < 16) return &e;
         if (e.buffer && e.watched && watch) {  // vigilada: sin páginas escritas desde la última revisión, sigue igual
             watch_runs_.clear();
             nnsdk::watch::collect(address, size, e.watch_keys, &watch_runs_);
@@ -3943,8 +3944,10 @@ void Executor::read_flags() {
     templates_ = NVN_FLAG("templates");
     skip_set1_ = !NVN_FLAG("no_skip_set1");
     memo_layout_ = !NVN_FLAG("no_layout_memo");
-    buffer_cache_.watch = NVN_FLAG("watch_vertices");
-    buffer_cache_.lazy = !NVN_FLAG("no_lazy_vertices");
+    static const bool strict_geometry = nnsdk::ini::on("re6_strict_geometry");
+    buffer_cache_.strict = strict_geometry;
+    buffer_cache_.watch = !buffer_cache_.strict && NVN_FLAG("watch_vertices");
+    buffer_cache_.lazy = !buffer_cache_.strict && !NVN_FLAG("no_lazy_vertices");
     lazy_textures_ = !NVN_FLAG("no_lazy_textures");
     buffer_cache_.front = !NVN_FLAG("no_vertex_front");
     watch_overlays_ = NVN_FLAG("watch_overlays");
@@ -8814,7 +8817,7 @@ void Executor::draw(const cmd::Draw& in) {
     // Multi-draw con los índices en la memoria del juego: de su ventana en espejo (revisada antes del pase).
     VkBuffer mirror_index = VK_NULL_HANDLE;
     VkDeviceSize mirror_index_offset = 0;
-    if (multi && indices && !gpu_index && d.index_type >= 1) {
+    if (!buffer_cache_.strict && multi && indices && !gpu_index && d.index_type >= 1) {
         uint64_t base = 0, size = 0;
         VkDeviceSize off = 0;
         if (index_window(d.index_address, &base, &size))
@@ -9039,6 +9042,10 @@ void Executor::draw(const cmd::Draw& in) {
         // Replay the complete dynamic state on the next draw; all graphics
         // pipelines here declare the applicable states dynamic.
         dynamic_valid_ = false;
+        if (buffer_cache_.strict) {
+            memset(bound_vb_buf_, 0, sizeof bound_vb_buf_);
+            bound_index_ = VK_NULL_HANDLE;
+        }
         static bool replay_logged = false;
         if (!replay_logged) {
             replay_logged = true;
@@ -10255,7 +10262,7 @@ bool Executor::read_vertex_stream(BufferRange range, bool allow_mirror, VkBuffer
         gpu_vertices = true;
         return true;
     }
-    if ((allow_mirror || range.size > kStagingChunk) && range.size >= kMirrorMin) {
+    if (!buffer_cache_.strict && (allow_mirror || range.size > kStagingChunk) && range.size >= kMirrorMin) {
         if (const Mirror* m = mirror(range.address, range.size, &offset)) {
             buffer = m->buffer;
             return true;
@@ -12779,7 +12786,7 @@ void Executor::profile_frame() {
 void Executor::live_diagnosis() {
     // (called on the presenting thread: the executor's lock, taken only when something changes or is logged; this thread
     // is the only one that writes these three)
-    const bool off = NVN_FLAG("no_vertex_cache"), lazy = !NVN_FLAG("no_lazy_vertices"), lazy_tex = !NVN_FLAG("no_lazy_textures");
+    const bool off = NVN_FLAG("no_vertex_cache"), lazy = !nnsdk::ini::on("re6_strict_geometry") && !NVN_FLAG("no_lazy_vertices"), lazy_tex = !NVN_FLAG("no_lazy_textures");
     if (const auto t = std::chrono::steady_clock::now(); t - range_read_at_ >= std::chrono::milliseconds(500)) {
         range_read_at_ = t;
         const char* data = getenv("NIER_DATA");
@@ -12815,7 +12822,7 @@ void Executor::live_diagnosis() {
         NVN_LOG("diagnosis: vertex cache %s, lazy vertices %s, lazy textures %s\n", off ? "off" : "on", lazy ? "on" : "off",
                 lazy_tex ? "on" : "off");
     buffer_cache_.off = off;
-    buffer_cache_.lazy = lazy;
+    buffer_cache_.lazy = !buffer_cache_.strict && lazy;
     lazy_textures_ = lazy_tex;
     if (shadow_now) {
         shadow_diag_at_ = now;
