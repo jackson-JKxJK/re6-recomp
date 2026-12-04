@@ -460,7 +460,7 @@ public final class SetupActivity extends Activity {
             Ini launchIni = new Ini(data);
             launchIni.applyOptDisplayDefaults();
             launchIni.applyTextureStability(false, false);
-            launchIni.applyRe6Ultra(false);
+            launchIni.applyRe6TextureDefault();
             if (isPocoF8Ultra()) {
                 if (SettingsMenu.turnip(this)) launchIni.applyAdreno840Defaults();
                 launchIni.applyA840SafeRender();
