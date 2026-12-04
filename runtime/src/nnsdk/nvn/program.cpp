@@ -283,6 +283,7 @@ bool translation_key(const nvn::ProgramStage& stage, size_t bound, const nvnshad
     h.u32(o.subgroup_stages);
     h.u32(o.subgroup_operations);
     h.u32(o.broken_subgroup_shuffle);
+    if (o.qcom_depth_compare_2d) h.u32(0x51434432);
     h.u32(o.broken_unreachable);
     if (o.broken_pack_half) h.u32(0x48414C34);  // (only where it's on; 3: F2F.F16.F32 through it too; 4: the point size)
     if (o.demote_reorder) h.u32(0x44454D4F);  // (only where it's on: other GPUs keep their keys)
@@ -421,6 +422,11 @@ bool translate_stage(nvn::ProgramStage& out, uint64_t previous_stores = ~0ull, i
         // Como Eden con el driver propietario de Qualcomm (vendorID 0x5143): shuffle con índice dinámico emulado.
         // <datos>/no_shuffle_qualcomm al traducir (al arrancar): el OpGroupNonUniformShuffle de siempre.
         options.broken_subgroup_shuffle = c->props.vendorID == 0x5143 && !NVN_FLAG("no_shuffle_qualcomm");
+        options.qcom_depth_compare_2d = qualcomm_7xx_stock() && strstr(c->props.deviceName, "840") &&
+                                       !NVN_FLAG("no_re6_qcom_shadow_compare");
+        static std::atomic<bool> qcom_compare_logged{false};
+        if (options.qcom_depth_compare_2d && !qcom_compare_logged.exchange(true))
+            NVN_LOG("RE6 Adreno 840 proprietary: gather-based 2D depth comparison enabled (base-level approximation)\n");
         // <datos>/no_return_qualcomm al traducir (al arrancar): el OpUnreachable de siempre.
         // En las Mali (vendorID 0x13B5: el driver de ARM y PanVK) también: nunca se ejecuta, y sus compiladores son los
         // que menos hemos podido probar con el skinning de la cara (el caso que se cuelga en el 512.8xx).
