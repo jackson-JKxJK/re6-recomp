@@ -3025,14 +3025,17 @@ void Executor::begin() {
     b.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
     vkCmdPipelineBarrier(cmd_, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &b, 0,
                          nullptr, 0, nullptr);
+    bool initialized_color = false;
     for (DefaultImages* group : {&sampled_defaults_, &storage_defaults_}) {
         for (Texture* d : {&group->one_d, &group->two_d, &group->three_d, &group->cube}) {
             if (d->image || !ensure_image(*d, cmd_)) continue;
             VkClearColorValue black{};
             VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, d->layers};
             vkCmdClearColorImage(cmd_, d->image, VK_IMAGE_LAYOUT_GENERAL, &black, 1, &range);
+            initialized_color = true;
         }
     }
+    // The color defaults also need transfer-to-shader visibility on their first use.
     bool initialized_depth = false;
     for (Texture* d : {&depth_default_1d_, &depth_default_2d_, &depth_default_cube_}) {
         if (d->image || !ensure_image(*d, cmd_)) continue;
@@ -3041,7 +3044,7 @@ void Executor::begin() {
         vkCmdClearDepthStencilImage(cmd_, d->image, VK_IMAGE_LAYOUT_GENERAL, &clear, 1, &range);
         initialized_depth = true;
     }
-    if (initialized_depth) {
+    if (initialized_color || initialized_depth) {
         VkMemoryBarrier ready{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
         ready.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
         ready.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
