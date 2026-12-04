@@ -639,7 +639,7 @@ private:
         Line lines[kStatsLines];
         int n = 0;
         const int target = generated_.empty() ? 30 : 60;
-        const Rgba fps_color = shown_ >= target - 1 ? kGood : shown_ >= target * 5 / 6 ? kWarn : kBad;
+        const Rgba fps_color = shown_ >= target - 1 ? kPerfMuted : shown_ >= target * 5 / 6 ? kWarn : kBad;
         // FPS has its own larger header; the remaining rows respect the existing overlay switches.
         if (!NVN_FLAG("no_hud_frametime")) {
             snprintf(lines[n].text, sizeof lines[n].text, "%.1f MS  1%% LOW %.0f", frame_ms_, low_fps_);
@@ -693,7 +693,7 @@ private:
         snprintf(fps, sizeof fps, "%d", std::clamp(shown_, 0, 999));
         draw_perf_text(put, kStatsPad, 6, 3, fps, kPerfAccent);
         const int label_x = kStatsPad + static_cast<int>(strlen(fps)) * 18 + 5;
-        draw_perf_text(put, label_x, 11, 2, "FPS", fps_color == kGood ? kPerfMuted : fps_color);
+        draw_perf_text(put, label_x, 11, 2, "FPS", fps_color);
         if (!generated_.empty()) {
             char real[24];
             snprintf(real, sizeof real, "%d REAL", static_cast<int>(reals_.size()));
