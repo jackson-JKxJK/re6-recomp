@@ -248,10 +248,7 @@ final class SettingsMenu {
         switch (section) {
             case 0:
                 header(tr("Graphics quality", "画质"));
-                action(tr("Apply Ultra graphics", "应用极高画质"),
-                        tr("2608 × 1200, full-screen fit, up to 16x texture filtering and shadows enabled. Restart required.",
-                                "2608 × 1200、全屏适配、最高 16x 纹理过滤并启用阴影。需要重启。"),
-                        () -> { ini.applyRe6Ultra(true); changed(); build(); });
+                buildResolution();
                 pageRow(tr("Display and resolution", "显示与分辨率"), tr("Resolution, aspect ratio, FPS and performance overlay.", "分辨率、宽高比、帧率及性能监视。"), this::buildDisplay);
                 pageRow(tr("GPU driver", "GPU 驱动"), tr("Which Vulkan driver the game uses.", "游戏使用的 Vulkan 驱动。"), this::buildDriver);
                 buildGraphics();
@@ -449,7 +446,7 @@ final class SettingsMenu {
         note(tr("Resident Evil 6 © CAPCOM. The game's files are yours and stay on your device.", "生化危机6 © CAPCOM。游戏文件归你所有，只保存在你的设备上。"));
     }
 
-    private void buildDisplay() {
+    private void buildResolution() {
         header(tr("Resolution", "分辨率"));
         note(tr("The game's 3D resolution. On the handheld console it's 1280x720; docked, 1920x1080. Higher: sharper, "
                         + "and more work for the GPU.", "掌机模式下游戏以 1280×720 绘制，底座模式为 1920×1080。提高分辨率画面更清晰，GPU 负载也更高。"));
@@ -467,6 +464,10 @@ final class SettingsMenu {
                         + "next start).", "默认 16:9，其他比例的屏幕会有黑边。强制比例会拉伸画面（立即生效）。全屏适配按屏幕比例渲染，镜头随之调整：没有黑边，也不拉伸（下次启动生效）。"),
                 new String[] {tr("Default (16:9)", "默认（16:9）"), tr("Force 4:3", "强制 4:3"), tr("Force 21:9", "强制 21:9"), tr("Force 16:10", "强制 16:10"), tr("Fullscreen fit", "全屏适配")},
                 new String[] {null, "aspect_4_3", "aspect_21_9", "aspect_16_10", "aspect_fit"});
+    }
+
+    private void buildDisplay() {
+        header(tr("Picture", "图像"));
         flag(tr("Expand into the cutout", "使用摄像头挖孔区域"),
                 tr("Use the strip beside the camera cutout too, as in Eden and Azahar. Off: Android keeps the picture clear "
                         + "of it. With a wider aspect ratio or Stretch, On shows the picture right to the edge. Takes "
@@ -570,13 +571,15 @@ final class SettingsMenu {
                         for (int i = 1; i < files.length; i++) put(files[i], i == v);
                     });
         }
-        flag(tr("Anisotropic filtering", "各向异性过滤"),
-                tr("Sharper floors and walls at an angle in the distance. Off: a little cheaper for a weak GPU.", "让远处倾斜的地面与墙面更清晰。关闭可略微降低 GPU 负载。"),
-                "no_af", true);
-        flag(tr("Ultra texture filtering (up to 16x)", "极高纹理过滤（最高 16x）"),
-                tr("Sharper mipmapped material textures at oblique angles. Limited by GPU support; does not change shadow samplers or source textures. Restart required.",
-                        "提高斜视角下多级材质纹理的清晰度。受 GPU 支持限制，不修改阴影采样器或原始纹理。需要重启。"),
-                "re6_texture_ultra", false);
+        choice(tr("Anisotropic filtering", "各向异性过滤"),
+                tr("Texture sharpness at oblique angles. Higher levels use more GPU bandwidth. Does not change shadow samplers. Restart required.",
+                        "提高斜视角下的纹理清晰度。较高等级消耗更多 GPU 带宽。不修改阴影采样器。需要重启。"),
+                new String[]{tr("Off", "关"), tr("Game / 4x minimum", "游戏默认 / 最低 4x"), "8x", "16x"}, () ->
+                        has("no_af") ? 0 : has("re6_texture_ultra") ? 3 : has("re6_texture_af8") ? 2 : 1,
+                v -> { put("no_af", v == 0); put("re6_texture_af8", v == 2); put("re6_texture_ultra", v == 3); put("game_af", false); });
+        flag(tr("Qualcomm shadow compatibility", "高通阴影兼容"),
+                tr("Alternative 2D shadow comparison on the proprietary Adreno 840 driver. Restart required.", "在 Adreno 840 原厂驱动上使用替代二维阴影比较。需要重启。"),
+                "no_re6_qcom_shadow_compare", true);
         if ((gpu.eds || gpu.vids) && gpu.qualcommStock) {  // (the runtime keeps them off there: nvn/vk.cpp)
             header(tr("Extensions", "扩展"));
             note(tr("Extended dynamic state and vertex input dynamic state stay off on Qualcomm's own driver: it draws "
@@ -2463,7 +2466,7 @@ final class SettingsMenu {
         "no_shuffle_qualcomm", "no_spirv_opt_brx", "no_tess", "tess_accurate", "tess_fast", "no_area", "no_deferred_clear", "no_store_ops", "no_ubwc", "no_warmup", "perf_stats", "resolution_240", "resolution_360",
         "resolution_432", "resolution_480", "resolution_576", "resolution_648", "resolution_720", "resolution_540", "resolution_900", "resolution_1080", "resolution_2608x1200", "shadow_cache",
         "shadow_half", "shadow_quarter", "short_subgroups", "single_thread_pipelines", "small_object_culling",
-        "no_vertex_cache", "no_lazy_vertices", "exact_buffer_hash", "a840_safe_render", "re6_shadow_safe", "re6_texture_ultra", "game_af", "log_skips", "no_lazy_textures", "no_bindless_memo", "print_every_2", "tight_barriers_pass", "no_split_overlays", "no_depth_bias", "no_alpha_test", "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
+        "no_vertex_cache", "no_lazy_vertices", "exact_buffer_hash", "a840_safe_render", "re6_shadow_safe", "re6_texture_ultra", "re6_texture_af8", "no_re6_qcom_shadow_compare", "game_af", "log_skips", "no_lazy_textures", "no_bindless_memo", "print_every_2", "tight_barriers_pass", "no_split_overlays", "no_depth_bias", "no_alpha_test", "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
     };
 
     private boolean has(String name) {
