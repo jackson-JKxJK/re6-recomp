@@ -3944,7 +3944,12 @@ void Executor::read_flags() {
     templates_ = NVN_FLAG("templates");
     skip_set1_ = !NVN_FLAG("no_skip_set1");
     memo_layout_ = !NVN_FLAG("no_layout_memo");
-    static const bool strict_geometry = nnsdk::ini::on("re6_strict_geometry");
+    static const bool strict_geometry = [] {
+        const bool enabled = nnsdk::ini::on("re6_strict_geometry");
+        NVN_LOG("GEOMETRY_DIAG strict per-draw validation=%d, complete CPU buffer hashes=%d\n", int(enabled),
+                int(enabled || nnsdk::ini::on("exact_buffer_hash")));
+        return enabled;
+    }();
     buffer_cache_.strict = strict_geometry;
     buffer_cache_.watch = !buffer_cache_.strict && NVN_FLAG("watch_vertices");
     buffer_cache_.lazy = !buffer_cache_.strict && !NVN_FLAG("no_lazy_vertices");
@@ -8817,7 +8822,8 @@ void Executor::draw(const cmd::Draw& in) {
     // Multi-draw con los índices en la memoria del juego: de su ventana en espejo (revisada antes del pase).
     VkBuffer mirror_index = VK_NULL_HANDLE;
     VkDeviceSize mirror_index_offset = 0;
-    if (!buffer_cache_.strict && multi && indices && !gpu_index && d.index_type >= 1) {
+    // Unknown GPU-generated index ranges still need the full mirror window.
+    if (multi && indices && !gpu_index && d.index_type >= 1) {
         uint64_t base = 0, size = 0;
         VkDeviceSize off = 0;
         if (index_window(d.index_address, &base, &size))
@@ -8912,6 +8918,14 @@ void Executor::draw(const cmd::Draw& in) {
         const auto stream = a.stream < st_.streams.size() ? st_.streams[a.stream] : VertexStreamState{};
         const uint64_t skip = stream.divisor ? 0 : uint64_t{first_vertex} * stream.stride;
         if (!range.address || skip >= range.size || a.offset >= range.size - skip) {
+            static unsigned invalid_geometry_logged = 0;
+            if (buffer_cache_.strict && invalid_geometry_logged < 48) {
+                ++invalid_geometry_logged;
+                NVN_LOG("GEOMETRY_DIAG frame=%llu vs=%016llx attribute=%u stream=%u bytes=%llu skip=%llu offset=%u stride=%u first=%u vertices=%llu missing_or_outside_stream\n",
+                        (unsigned long long)frame_, (unsigned long long)vs->print, unsigned(k), unsigned(a.stream),
+                        (unsigned long long)range.size, (unsigned long long)skip, unsigned(a.offset), unsigned(stream.stride),
+                        first_vertex, (unsigned long long)vertex_count);
+            }
             if (!zero_buffer) {
                 auto empty = staging_->alloc(64, 16);
                 if (!empty.data) return;
@@ -12786,7 +12800,8 @@ void Executor::profile_frame() {
 void Executor::live_diagnosis() {
     // (called on the presenting thread: the executor's lock, taken only when something changes or is logged; this thread
     // is the only one that writes these three)
-    const bool off = NVN_FLAG("no_vertex_cache"), lazy = !nnsdk::ini::on("re6_strict_geometry") && !NVN_FLAG("no_lazy_vertices"), lazy_tex = !NVN_FLAG("no_lazy_textures");
+    static const bool strict_geometry = nnsdk::ini::on("re6_strict_geometry");
+    const bool off = NVN_FLAG("no_vertex_cache"), lazy = !strict_geometry && !NVN_FLAG("no_lazy_vertices"), lazy_tex = !NVN_FLAG("no_lazy_textures");
     if (const auto t = std::chrono::steady_clock::now(); t - range_read_at_ >= std::chrono::milliseconds(500)) {
         range_read_at_ = t;
         const char* data = getenv("NIER_DATA");
