@@ -460,7 +460,10 @@ public final class SetupActivity extends Activity {
             Ini launchIni = new Ini(data);
             launchIni.applyOptDisplayDefaults();
             launchIni.applyTextureStability(false, false);
-            if (SettingsMenu.turnip(this) && isPocoF8Ultra()) launchIni.applyAdreno840Defaults();
+            if (isPocoF8Ultra()) {
+                if (SettingsMenu.turnip(this)) launchIni.applyAdreno840Defaults();
+                launchIni.applyA840BufferValidation();
+            }
             try {
                 ModFiles.prepareForLaunch(data);
             } catch (IOException e) {
