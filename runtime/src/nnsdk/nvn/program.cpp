@@ -634,6 +634,17 @@ bool translate_stage(nvn::ProgramStage& out, uint64_t previous_stores = ~0ull, i
         }
         return false;
     }
+    if (!NVN_FLAG("no_re6_shadow_log") && !t_prefetch) {
+        unsigned depth_count = 0;
+        for (const auto& resource : out.shader.resources)
+            if (resource.kind == nvnshader::Resource::Texture && resource.is_depth) ++depth_count;
+        static std::atomic<unsigned> depth_logged{0};
+        if (depth_count && depth_logged.load(std::memory_order_relaxed) < 64 &&
+            depth_logged.fetch_add(1, std::memory_order_relaxed) < 64)
+            NVN_LOG("SHADOW_DIAG shader=%016llx stage=%s dref_resources=%u cached=%d qcom_workaround=%d bindless=%d\n",
+                    (unsigned long long)print, nvnshader::stage_name(out.shader.stage), depth_count,
+                    int(cached), int(options.qcom_depth_compare_2d), int(options.bindless_arrays));
+    }
     if (listed_in("dump_prints", print)) {  // DEPURACIÓN: el código de esas huellas, para shadertool
         char name[40];
         snprintf(name, sizeof name, "huella_%016llx", static_cast<unsigned long long>(print));
