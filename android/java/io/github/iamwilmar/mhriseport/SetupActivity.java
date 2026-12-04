@@ -466,6 +466,7 @@ public final class SetupActivity extends Activity {
                 launchIni.applyA840SafeRender();
                 launchIni.applyA840ShadowDefaults();
                 launchIni.applyA840GeometryDefaults();
+                launchIni.applyA840RefinedDefaults();
             }
             try {
                 ModFiles.prepareForLaunch(data);
