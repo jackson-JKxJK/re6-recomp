@@ -465,6 +465,7 @@ public final class SetupActivity extends Activity {
                 if (SettingsMenu.turnip(this)) launchIni.applyAdreno840Defaults();
                 launchIni.applyA840SafeRender();
                 launchIni.applyA840ShadowDefaults();
+                launchIni.applyA840GeometryDefaults();
             }
             try {
                 ModFiles.prepareForLaunch(data);
