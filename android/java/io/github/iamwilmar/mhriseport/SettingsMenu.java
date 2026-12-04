@@ -41,13 +41,13 @@ final class SettingsMenu {
     // The menu's colours: a theme (System > Menu colours), set by applyTheme before anything is drawn. The names are
     // roles: PANEL the window, ROW a row, EDGE the outlines, GOLD the accent (values, the selected tab), CREAM the text,
     // DIM the help, RED and GREEN two more accents; INK the text on an accent fill
-    static int PANEL = 0xF00A121C, ROW = 0xFF111D2B, EDGE = 0xFF2F6FB8, GOLD = 0xFF7CC4FF, CREAM = 0xFFEAF2FC,
-            DIM = 0xFF8FA2B8, RED = 0xFF5DB0FF, GREEN = 0xFF3E9E8A;
+    static int PANEL = 0xFA111012, ROW = 0xFF211E21, EDGE = 0xFF57454A, GOLD = 0xFFE5AD91, CREAM = 0xFFF5EDE9,
+            DIM = 0xFFB6A7A7, RED = 0xFFB84949, GREEN = 0xFF75B39A;
     static final int INK = 0xFF06101A;
     static final String THEME_KEY = "theme";
     // Dark glass, as the touch controls: Midnight blue (the default), Graphite, Teal
     private static final int[][] THEMES = {
-        {0xF00A121C, 0xFF111D2B, 0xFF2F6FB8, 0xFF7CC4FF, 0xFFEAF2FC, 0xFF8FA2B8, 0xFF5DB0FF, 0xFF3E9E8A},
+        {0xFA111012, 0xFF211E21, 0xFF57454A, 0xFFE5AD91, 0xFFF5EDE9, 0xFFB6A7A7, 0xFFB84949, 0xFF75B39A},
         {0xF0121416, 0xFF1C1F23, 0xFF4A5560, 0xFFB8C6D4, 0xFFEDEFF2, 0xFF98A0A8, 0xFF8FA0B0, 0xFF5E9E7A},
         {0xF0081A1A, 0xFF0F2626, 0xFF2A8C8A, 0xFF6EE0D8, 0xFFE6F6F4, 0xFF8CB0AC, 0xFF3CC8C0, 0xFF5EA86E}};
 
@@ -126,13 +126,13 @@ final class SettingsMenu {
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(plate(PANEL, 2, 0));
+        root.setBackground(plate(PANEL, 1, 14));
 
         // top bar: the title, where you are, and the X; under it the tabs, then a fine accent line
         LinearLayout top = new LinearLayout(activity);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(18), dp(10), dp(10), dp(4));
-        TextView title = text(tr("Settings", "设置"), 21, CREAM, true);
+        TextView title = text("RE6  /  " + tr("Settings", "设置"), 21, CREAM, true);
         sub = text("", 15, DIM, false);
         TextView close = text("✕", 20, CREAM, false);
         close.setPadding(dp(14), dp(4), dp(14), dp(4));
@@ -215,7 +215,8 @@ final class SettingsMenu {
             tab.setOrientation(LinearLayout.VERTICAL);
             tab.setGravity(Gravity.CENTER_HORIZONTAL);
             TextView b = text(names[k], credits ? 13 : 15, on ? GOLD : (credits ? DIM : CREAM), on);
-            b.setPadding(dp(14), dp(10), dp(14), dp(8));
+            b.setPadding(dp(17), dp(11), dp(17), dp(10));
+            if (on) b.setBackground(plate(ROW, 1, 9));
             tab.addView(b);
             View bar = new View(activity);  // (the selected tab: an accent bar under it)
             bar.setBackgroundColor(on ? GOLD : Color.TRANSPARENT);
@@ -252,6 +253,7 @@ final class SettingsMenu {
                 pageRow(tr("GPU driver", "GPU 驱动"), tr("Which Vulkan driver the game uses.", "游戏使用的 Vulkan 驱动。"), this::buildDriver);
                 buildGraphics();
                 header(tr("More", "更多"));
+                pageRow(tr("Advanced graphics", "高级图形"), tr("Driver workarounds, geometry and shader diagnostics.", "驱动兼容、几何与着色器诊断。"), this::buildGraphicsAdvanced);
                 pageRow(tr("Frame generation", "帧生成"), tr("Frames made between the game's.", "在游戏帧之间插入生成的帧。"), this::buildFrameGen);
                 pageRow(tr("Filters", "滤镜"), tr("The VHS and PS1 looks and the colour filter.", "录像带滤镜、PS1 风格滤镜与色彩滤镜。"), this::buildFilters);
                 break;
@@ -282,7 +284,7 @@ final class SettingsMenu {
     private void buildMenuSettings() {
         header(tr("Menu", "菜单"));
         String themeTitle = tr("Menu colours", "菜单配色");
-        String[] themes = {tr("Midnight blue", "深蓝"), tr("Graphite", "石墨"), tr("Teal", "青色")};
+        String[] themes = {tr("RE6 · Crimson", "RE6 · 深红"), tr("Graphite", "石墨"), tr("Teal", "青色")};
         final int currentTheme = theme(activity);
         row(themeTitle, themes[currentTheme] + "  ▾", tr("The colours of this menu.", "本菜单的配色。"),
                 step -> dropDown(themeTitle, themes, currentTheme, i -> {
@@ -529,6 +531,20 @@ final class SettingsMenu {
                 tr("Those of the characters, enemies and scenery. Off, the shadow maps aren't drawn: less work for a weak "
                         + "GPU. Applies at once.", "绘制角色、敌人及场景的阴影。关闭后不绘制阴影贴图，可减少 GPU 负载。立即生效。"),
                 "no_shadows", true);
+        choice(tr("Shadow filtering", "阴影过滤"),
+                tr("Original uses the game's soft shadow filter. Point compatibility can show square edges. Restart required.", "原始模式保留游戏的柔和阴影过滤。点采样兼容模式可能出现方块边缘。需要重启。"),
+                new String[]{tr("Original / smooth", "原始 / 柔和"), tr("Point compatibility", "点采样兼容")},
+                () -> has("re6_shadow_safe") ? 1 : 0, v -> put("re6_shadow_safe", v == 1));
+        header(tr("Textures", "纹理"));
+        choice(tr("Anisotropic filtering", "各向异性过滤"),
+                tr("Texture sharpness at oblique angles. Higher levels use more GPU bandwidth. Does not change shadow samplers. Restart required.",
+                        "提高斜视角下的纹理清晰度。较高等级消耗更多 GPU 带宽。不修改阴影采样器。需要重启。"),
+                new String[]{tr("Off", "关"), tr("Game / 4x minimum", "游戏默认 / 最低 4x"), "8x", "16x"}, () ->
+                        has("no_af") ? 0 : has("re6_texture_ultra") ? 3 : has("re6_texture_af8") ? 2 : 1,
+                v -> { put("no_af", v == 0); put("re6_texture_af8", v == 2); put("re6_texture_ultra", v == 3); put("game_af", false); });
+    }
+
+    private void buildGraphicsAdvanced() {
         flag(tr("Fast depth test", "快速深度测试"),
                 tr("The colour pass skips hidden pixels earlier (it uses the depth test the GPU can reject fast with), "
                         + "which can give a few more FPS, mostly on Adreno. Cut-out surfaces (leaves, fences, hair) keep the "
@@ -559,9 +575,7 @@ final class SettingsMenu {
         {
             final String[] files = {null, "bindless_arrays", "no_bindless_arrays"};
             choice(tr("Texture arrays (bindless)", "纹理数组（无绑定）"),
-                    tr("How shaders read many of the game's textures. Auto: off with Qualcomm's driver on an Adreno 7xx "
-                            + "or 8xx, which can't compile many of those shaders (things come out black); on elsewhere. "
-                            + "Turn them off if your driver draws things black. Takes effect on the next start.", "控制着色器读取多张纹理的方式。自动模式在采用高通系统驱动的 Adreno 7xx 和 8xx 上关闭，在其他设备上开启。若纹理全黑可尝试关闭。下次启动生效。"),
+                    tr("How shaders read many of the game's textures. Auto detects driver capabilities; Off is a compatibility test if the game draws black. Restart required.", "自动检测驱动能力。画面异常时可关闭测试。需要重启。"),
                     new String[] {tr("Auto", "自动"), tr("On", "开"), tr("Off", "关")}, () -> {
                         for (int i = files.length - 1; i > 0; i--)
                             if (has(files[i])) return i;
@@ -570,12 +584,6 @@ final class SettingsMenu {
                         for (int i = 1; i < files.length; i++) put(files[i], i == v);
                     });
         }
-        choice(tr("Anisotropic filtering", "各向异性过滤"),
-                tr("Texture sharpness at oblique angles. Higher levels use more GPU bandwidth. Does not change shadow samplers. Restart required.",
-                        "提高斜视角下的纹理清晰度。较高等级消耗更多 GPU 带宽。不修改阴影采样器。需要重启。"),
-                new String[]{tr("Off", "关"), tr("Game / 4x minimum", "游戏默认 / 最低 4x"), "8x", "16x"}, () ->
-                        has("no_af") ? 0 : has("re6_texture_ultra") ? 3 : has("re6_texture_af8") ? 2 : 1,
-                v -> { put("no_af", v == 0); put("re6_texture_af8", v == 2); put("re6_texture_ultra", v == 3); put("game_af", false); });
         flag(tr("Qualcomm shadow compatibility", "高通阴影兼容"),
                 tr("Alternative 2D shadow comparison on the proprietary Adreno 840 driver. Restart required.", "在 Adreno 840 原厂驱动上使用替代二维阴影比较。需要重启。"),
                 "no_re6_qcom_shadow_compare", true);
@@ -759,12 +767,6 @@ final class SettingsMenu {
         flag(tr("Test: bypass vertex cache", "测试：绕过顶点缓存"),
                 tr("Copy vertex ranges again instead of caching. Diagnostic only; may lower FPS and increase heat.", "重新复制顶点范围而非缓存。仅用于诊断，可能降低帧率并增加发热。"),
                 "no_vertex_cache", false);
-        flag(tr("Compatible shadow filtering", "兼容阴影过滤"),
-                tr("Use simple depth comparison filtering without anisotropy. Shadows remain enabled; edges may be sharper. Restart required.", "使用无各向异性过滤的简单深度比较。保留阴影，边缘可能更锐利。需要重启。"),
-                "re6_shadow_safe", false);
-        flag(tr("Test: disable shadows", "测试：关闭阴影"),
-                tr("If black polygons disappear with shadows off, the shadow rendering path is suspect. Restore after testing.", "若关闭阴影后黑色多边形消失，可能是阴影渲染问题。测试后恢复。"),
-                "no_shadows", false);
         flag(tr("Test: log missing draws", "测试：记录未绘制项"),
                 tr("Log skipped draws and shader waits once per second in log.txt. Turn off after reproducing the glitch.", "每秒记录跳过的绘制和着色器等待到 log.txt。复现后关闭。"),
                 "log_skips", false);
@@ -2224,7 +2226,8 @@ final class SettingsMenu {
     private void header(String title) {
         TextView t = text(title, 18, GOLD, true);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(dp(4), dp(16), 0, dp(4));
+        t.setLetterSpacing(0.06f);
+        t.setPadding(dp(6), dp(18), 0, dp(6));
         list.addView(t);
         View line = rule(EDGE, 1);
         list.addView(line);
@@ -2252,18 +2255,20 @@ final class SettingsMenu {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         olp.setMargins(0, dp(4), 0, 0);
         outer.setLayoutParams(olp);
-        outer.setBackground(plate(ROW, 1, 2));
+        outer.setBackground(plate(ROW, 1, 10));
         LinearLayout r = new LinearLayout(activity);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(14), dp(10), dp(8), dp(10));
+        r.setMinimumHeight(dp(52));
+        r.setPadding(dp(16), dp(11), dp(10), dp(11));
         TextView t = text(title, 16, CREAM, false);
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        value.setPadding(dp(8), 0, dp(8), 0);
+        value.setPadding(dp(10), dp(6), dp(10), dp(6));
+        value.setBackground(plate(PANEL, 1, 8));
         r.addView(value);
         final TextView helpText = text(help, 13, DIM, false);
         helpText.setPadding(dp(14), 0, dp(14), dp(10));
         helpText.setVisibility(View.GONE);
-        TextView q = text("?", 15, GOLD, true);
+        TextView q = text("i", 14, DIM, true);
         q.setGravity(Gravity.CENTER);
         GradientDrawable ring = new GradientDrawable();
         ring.setShape(GradientDrawable.OVAL);
