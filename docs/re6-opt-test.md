@@ -8,7 +8,7 @@ Test the same scene and settings against the original APK, after warming shader 
 
 ## Português (Brasil)
 
-O launcher seleciona português automaticamente em dispositivos com idioma pt, ou pelo seletor de idiomas. Inglês e chinês permanecem disponíveis. A tradução é parcial e não altera textos, áudio ou arquivos do jogo. O fundo original é desenhado pelo Android e utiliza fontes do sistema.
+O launcher e o menu usam português brasileiro independentemente do idioma do Android, sem seletor de idiomas. A tradução da interface ainda é parcial e não altera textos, áudio ou arquivos do jogo. O fundo original é desenhado pelo Android e utiliza fontes do sistema.
 
 ## Tela e texturas
 

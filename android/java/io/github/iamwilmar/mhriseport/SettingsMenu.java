@@ -74,56 +74,33 @@ final class SettingsMenu {
     private final float scale;  // menu size (Display > Menu size): text and spacing, 0.8 by default
     static final String PREFS = "menu", SCALE_KEY = "escala";
     static final int SCALE_DEFAULT = 80;
-    private static final String LANGUAGE_KEY = "language";
-    static final String[] LANGUAGES = {"English", "简体中文", "Português (Brasil)"};
-    private static final String[] LANGUAGE_CODES = {"en", "zh-Hans", "pt-BR"};
-
-    static int languageIndex(android.content.Context context) {
-        String fallback = "pt".equals(java.util.Locale.getDefault().getLanguage()) ? "pt-BR" : "en";
-        String code = context.getSharedPreferences(PREFS, 0).getString(LANGUAGE_KEY, fallback);
-        for (int i = 0; i < LANGUAGE_CODES.length; i++) if (LANGUAGE_CODES[i].equals(code)) return i;
-        return 0;
-    }
-
-    static void setLanguage(android.content.Context context, int index) {
-        if (index >= 0 && index < LANGUAGE_CODES.length)
-            context.getSharedPreferences(PREFS, 0).edit().putString(LANGUAGE_KEY, LANGUAGE_CODES[index]).apply();
-    }
-
     static String localize(android.content.Context context, String english, String simplifiedChinese) {
-        int index = languageIndex(context);
-        return index == 1 ? simplifiedChinese : index == 2 ? PtBr.get(english) : english;
+        return PtBr.get(english);
     }
 
     static String localizeEnglish(android.content.Context context, String english) {
-        return languageIndex(context) == 2 ? PtBr.get(english) : english;
+        return PtBr.get(english);
     }
 
     static boolean usesChinese(android.content.Context context) {
-        return languageIndex(context) == 1;
-    }
-
-    static void setChinese(android.content.Context context, boolean chinese) {
-        setLanguage(context, chinese ? 1 : 0);
+        return false;
     }
 
     private final boolean chinese;
-    private final int language;
     private final float scaledDensity;
     private final String[] mapNames;
     private final String[] tabsNames;
     private int drawnSection = -1;
 
     private String tr(String english, String simplifiedChinese) {
-        return language == 1 ? simplifiedChinese : language == 2 ? PtBr.get(english) : english;
+        return PtBr.get(english);
     }
 
     SettingsMenu(GameActivity activity, Controls cfg) {
         applyTheme(activity);
         this.activity = activity;
         this.cfg = cfg;
-        language = languageIndex(activity);
-        chinese = language == 1;
+        chinese = false;
         mapNames = mappingNames();
         tabsNames = sectionNames();
         this.scale = sizeFactor(activity);
@@ -311,14 +288,6 @@ final class SettingsMenu {
         row(themeTitle, themes[currentTheme] + "  ▾", tr("The colours of this menu.", "本菜单的配色。"),
                 step -> dropDown(themeTitle, themes, currentTheme, i -> {
                     activity.getSharedPreferences(PREFS, 0).edit().putInt(THEME_KEY, i).apply();
-                    dialog.dismiss();
-                    new SettingsMenu(activity, cfg).show();
-                }), false);
-        String language = tr("Menu language", "菜单语言");
-        int selected = languageIndex(activity);
-        row(language, LANGUAGES[selected] + "  ▾", tr("Language for setup and settings.", "首次设置和齿轮菜单使用的语言。"),
-                step -> dropDown(language, LANGUAGES, selected, i -> {
-                    setLanguage(activity, i);
                     dialog.dismiss();
                     new SettingsMenu(activity, cfg).show();
                 }), false);

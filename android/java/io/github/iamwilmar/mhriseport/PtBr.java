@@ -510,6 +510,50 @@ final class PtBr {
     static {
         STRINGS.put("GPU work, frame pacing and reversible compatibility options.", "Carga da GPU, fluidez e opções reversíveis de compatibilidade.");
     }
+    static {
+        STRINGS.put("Changes are saved at once · some need a restart (they say so) · long-press an empty spot to hide or show the touch controls", "Alterações salvas automaticamente · algumas exigem reiniciar · mantenha pressionada uma área vazia para ocultar ou mostrar os controles de toque");
+        STRINGS.put("Puts every setting of this menu back as it comes: graphics, performance, debug and the driver variables. Your touch layout, combos and button mapping stay. Some settings need a restart.", "Restaura as configurações de gráficos, desempenho, depuração e variáveis do driver. Preserva o layout de toque, combos e mapeamento. Algumas mudanças exigem reiniciar.");
+        STRINGS.put("The game's 3D resolution. On the handheld console it's 1280x720; docked, 1920x1080. Higher: sharper, and more work for the GPU.", "Resolução 3D do jogo. No modo portátil: 1280x720; no modo TV: 1920x1080. Resoluções maiores aumentam a nitidez e a carga da GPU.");
+        STRINGS.put("The resolution the game renders at in handheld mode, without turning on docked mode. 540p is for weak phones, 360p for the weakest (menus and text get softer too). With Fullscreen fit it keeps the screen's shape (16:10: 1280x800, 1600x1000, 1920x1200). Takes effect on the next start.", "Resolução do jogo no modo portátil. 540p para aparelhos menos potentes e 360p para os mais limitados (menus e textos também ficam menos nítidos). O ajuste à tela preserva sua proporção. Requer reiniciar.");
+        STRINGS.put("The shape of the picture on your screen. 16:9 is the game's own, with black bars on a screen of another shape. The forced shapes stretch the game's picture (at once). Fullscreen fit renders the game in your screen's shape, with the cameras made for it: no bars and nothing stretched (on the next start).", "Proporção da imagem. 16:9 é a original, com barras pretas em outras telas. Proporções forçadas esticam a imagem imediatamente. O ajuste à tela adapta a câmera sem barras nem distorção após reiniciar.");
+        STRINGS.put("AMD FSR 1 takes the 720p picture to the screen sharper than a plain scale. Off: linear scaling, a little cheaper.", "AMD FSR 1 amplia a imagem de 720p com mais nitidez. Desligado: escala linear, um pouco mais leve.");
+        STRINGS.put("Those of the characters, enemies and scenery. Off, the shadow maps aren't drawn: less work for a weak GPU. Applies at once.", "Sombras dos personagens, inimigos e cenários. Desligar reduz a carga da GPU. Efeito imediato.");
+        STRINGS.put("More lines under the FPS counter, each on its own. With any of them on, the counter becomes a small box that also shows how many of the fps are real when frame generation is on. All apply at once.", "Indicadores individuais abaixo do contador de FPS. Com qualquer um ativo, o painel também mostra os quadros reais quando a geração de quadros está ligada. Efeito imediato.");
+        STRINGS.put("How long the game's frames take (ms), and the 1 % low: the fps of its slowest frames, which is what you feel as stutter.", "Tempo de cada quadro (ms) e 1% low, que representa a fluidez dos quadros mais lentos.");
+        STRINGS.put("How busy the GPU is. Only where the phone lets apps read it (many Adreno phones do; most others show N/A).", "Ocupação da GPU, quando o aparelho permite a leitura. Caso contrário, exibe N/D.");
+        STRINGS.put("How close the phone is to slowing itself down from heat (Android's own measure, Android 12 and later): at 100 % it throttles hard. Yellow from 80 %, red from 95 %.", "Pressão térmica medida pelo Android 12 ou superior. Aos 100%, há forte redução de desempenho. Amarelo a partir de 80% e vermelho a partir de 95%.");
+        STRINGS.put("Pipelines being made in the background right now. Above 0, a new effect or area is being prepared: short hitches then are that.", "Pipelines em compilação no segundo plano. Acima de zero, novos efeitos ou áreas estão sendo preparados, podendo causar pequenas travadas.");
+        STRINGS.put("Threads available to build GPU pipelines. More can finish shader warm-up sooner. A draw waits if its pipeline is still being built. Takes effect on the next start.", "Threads disponíveis para compilar pipelines da GPU. Mais threads podem acelerar o pré-aquecimento dos shaders. A renderização aguarda a compilação necessária. Requer reiniciar.");
+        STRINGS.put("The three threads that build each frame go on the fast cores (if the phone has at least three). Off: Android places them.", "As três threads de renderização usam os núcleos rápidos, se houver pelo menos três. Desligado: o Android decide.");
+        STRINGS.put("Smaller caches, as on a phone with less than 5 GB (it's already like that there). Takes effect on the next start.", "Caches menores, padrão em aparelhos com menos de 5 GB. Requer reiniciar.");
+        STRINGS.put("At start it builds the pipelines seen in earlier runs, so they don't drop frames when they appear. Takes effect on the next start.", "Compila na inicialização os pipelines utilizados anteriormente, reduzindo travadas. Requer reiniciar.");
+        STRINGS.put("A shader the game hasn't used before is translated in the background, and what needs it shows a moment late the first time. Off: the game stops until it's translated (a short freeze).", "Shaders novos são traduzidos em segundo plano, podendo atrasar a primeira exibição. Desligado: o jogo aguarda a tradução, causando uma breve travada.");
+        STRINGS.put("No background threads or warm-up: more stutter, but some drivers crash building several at once (PowerVR is like that by itself). Takes effect on the next start.", "Sem compilação paralela ou pré-aquecimento. Pode aumentar travadas, mas ajuda drivers que falham com compilação simultânea. Requer reiniciar.");
+        STRINGS.put(" Takes effect on the next start.", " Requer reiniciar.");
+        STRINGS.put("Tap to remove this variable.", "Toque para remover esta variável.");
+        STRINGS.put("Any driver variable, as NAME=value.", "Variável do driver no formato NOME=valor.");
+        STRINGS.put("Couldn't save it: ", "Não foi possível salvar: ");
+        STRINGS.put("Delete ", "Excluir ");
+        STRINGS.put("On or off while you play (the same as the in-game panel's row).", "Ative ou desative durante o jogo, como no painel interno.");
+        STRINGS.put("Running: the scripts are loaded.", "Em execução: scripts carregados.");
+        STRINGS.put("Ready: the scripts load once you're in the village or a quest.", "Pronto: os scripts serão carregados ao entrar no jogo.");
+        STRINGS.put("Lua scripts reloaded.", "Scripts Lua recarregados.");
+        STRINGS.put("Drivers", "Drivers");
+        STRINGS.put("Balanced", "Equilibrado");
+        STRINGS.put("Sharp", "Nítido");
+        STRINGS.put("The game keeps the driver it started with. Close it and open the app again to use the new one.", "O jogo mantém o driver da inicialização. Feche e abra o aplicativo para usar o novo.");
+        STRINGS.put("Backed up as ", "Backup salvo como ");
+        STRINGS.put("Couldn't back it up: ", "Não foi possível fazer o backup: ");
+        STRINGS.put("Restore the save from ", "Restaurar o save de ");
+        STRINGS.put("Couldn't restore it: ", "Não foi possível restaurar: ");
+        STRINGS.put("Couldn't rename ", "Não foi possível renomear ");
+        STRINGS.put("MOD UI controller hotkey: ", "Atalho de controle da interface de mods: ");
+        STRINGS.put("Now: ", "Agora: ");
+        STRINGS.put("Now: none of its own", "Agora: nenhum próprio");
+        STRINGS.put("Opus decoding", "Decodificação Opus");
+        STRINGS.put("In the game now: ", "No jogo agora: ");
+        STRINGS.put(". Reopen the menu after a change to see it.", ". Reabra o menu após alterar para conferir.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;

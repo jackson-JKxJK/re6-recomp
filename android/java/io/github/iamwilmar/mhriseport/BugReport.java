@@ -65,10 +65,10 @@ final class BugReport {
                 if (dumps != null)
                     for (File f : dumps)
                         if (f.isFile()) add(zip, f, "frame/" + f.getName());
-                result = String.format(Locale.ROOT, chinese ? "报告已保存到 Download/mhrise-report.zip（%.1f MB）。" : "Report saved: Download/mhrise-report.zip (%.1f MB).",
+                result = String.format(Locale.ROOT, "Relatório salvo em Download/mhrise-report.zip (%.1f MB).",
                         out.length() / 1048576.0);
             } catch (IOException e) {
-                result = (chinese ? "无法保存报告：" : "Couldn't save the report: ") + e.getMessage();
+                result = "Não foi possível salvar o relatório: " + e.getMessage();
             }
             done.accept(result);
         }, "Report").start();

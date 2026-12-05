@@ -228,7 +228,7 @@ public final class DriverActivity extends Activity {
     }
 
     private void say(String s, boolean bad) {
-        status.setText(s);
+        status.setText(PtBr.get(s));
         status.setTextColor(bad ? 0xFFE07060 : CREAM);
         status.setVisibility(View.VISIBLE);
     }
@@ -467,7 +467,7 @@ public final class DriverActivity extends Activity {
 
     private TextView text(String s, int sp, int color, boolean bold) {
         TextView t = new TextView(this);
-        t.setText(s);
+        t.setText(PtBr.get(s));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * scale());
         t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);

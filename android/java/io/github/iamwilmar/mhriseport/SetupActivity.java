@@ -576,25 +576,6 @@ public final class SetupActivity extends Activity {
         TextView t = text(title, 17, GOLD, true);
         t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         heading.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        if (redraw != null) {
-            Button language = new Button(this);
-            language.setAllCaps(false);
-            language.setText("⚙  Language / 语言 / Idioma");
-            language.setTextColor(CREAM);
-            language.setPadding(dp(12), 0, dp(12), 0);
-            language.setMinHeight(dp(36));
-            language.setBackground(states(BRONZE, LIT, 1, 6));
-            language.setOnClickListener(v -> new AlertDialog.Builder(this)
-                    .setTitle("Language / 语言 / Idioma")
-                    .setSingleChoiceItems(SettingsMenu.LANGUAGES, SettingsMenu.languageIndex(this), (dialog, choice) -> {
-                        dialog.dismiss();
-                        if (SettingsMenu.languageIndex(this) == choice) return;
-                        chinese = choice == 1;
-                        SettingsMenu.setLanguage(this, choice);
-                        redraw.run();
-                    }).show());
-            heading.addView(language);
-        }
         top.addView(heading);
         TextView i = text(intro, 14, CREAM, false);
         i.setGravity(Gravity.CENTER);
