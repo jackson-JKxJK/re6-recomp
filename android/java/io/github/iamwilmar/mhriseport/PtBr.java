@@ -507,6 +507,9 @@ final class PtBr {
         STRINGS.put("Point compatibility", "Compatibilidade por pontos");
         STRINGS.put("How shaders read many of the game's textures. Auto detects driver capabilities; Off is a compatibility test if the game draws black. Restart required.", "Controla como os shaders leem as texturas. Automático detecta os recursos do driver; desligue para testar caso apareçam áreas pretas. Requer reiniciar.");
     }
+    static {
+        STRINGS.put("GPU work, frame pacing and reversible compatibility options.", "Carga da GPU, fluidez e opções reversíveis de compatibilidade.");
+    }
     static String get(String english) {
         String value = STRINGS.get(english);
         return value != null ? value : english;
