@@ -26,6 +26,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/host-tests
+          javac -d build/host-tests android/java/io/github/iamwilmar/mhriseport/Ini.java tools/tests/IniBatchTest.java
+          java -cp build/host-tests io.github.iamwilmar.mhriseport.IniBatchTest
           g++ -std=c++20 -O2 -pthread tools/tests/activity_state_test.cpp -o build/host-tests/activity_state
           g++ -std=c++20 -O2 tools/tests/screen_projection_test.cpp -o build/host-tests/screen_projection
           g++ -std=c++20 -O2 -I runtime/src tools/tests/texture_layout_test.cpp runtime/src/nnsdk/nvn/layout.cpp -o build/host-tests/texture_layout
