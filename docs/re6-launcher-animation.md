@@ -13,3 +13,7 @@ Presets gráficos: Baixo (540p, sem sombras e AF desligado), Médio (720p, sombr
 ## Recuperação de abertura
 
 Após relato de fechamento na abertura do APK e325f4f, restaurados exatamente os blobs de SetupActivity.java, Re6LauncherArt.java e re6_city.webp de 3df1ac1 (versão que o usuário abriu e fotografou). A composição, o fundo mais nítido e o fullscreen experimental da revisão posterior estão temporariamente revertidos. Os presets gráficos e seus testes continuam presentes; nenhuma mudança em dados, drivers ou saves. Causa do fechamento ainda não confirmada sem logcat do dispositivo.
+
+## Refino conservador após recuperação
+
+Base: 1ab8f10, confirmada pelo usuário como funcional. Alterações limitadas a SetupActivity (composição, painel, indicador informativo de preset e foco) e Re6LauncherArt (intensidade de névoa e posição do feixe). Mantidos os mesmos assets comprovados, inicialização, permissões, configuração das barras Android, temporizador, drivers, saves e runtime. Nenhum fullscreen experimental. A leitura do preset tem fallback visual. A imagem de referência guia a composição, não é inserida como tela de botões. Compilação não substitui teste no aparelho.

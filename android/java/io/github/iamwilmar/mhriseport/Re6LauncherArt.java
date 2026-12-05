@@ -31,7 +31,7 @@ final class Re6LauncherArt extends Drawable {
             invalidateSelf();
             if (root != null) { View focus = root.findFocus(); if (focus != null) focus.invalidate(); }
             if (primary != null) primary.invalidate();
-            if (emblem != null) emblem.setAlpha(.92f + .08f * (float)Math.sin(seconds() * 1.8f));
+            if (emblem != null) emblem.setAlpha(.97f + .03f * (float)Math.sin(seconds() * 1.8f));
             scheduleSelf(this, SystemClock.uptimeMillis() + 34);
         }
     };
@@ -112,13 +112,13 @@ final class Re6LauncherArt extends Drawable {
         float t=seconds();
         p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);p.setFilterBitmap(true);
         c.drawBitmap(city,null,cityRect,p);
-        p.setColor(0x72040719);c.drawRect(0,0,w,h,p);
-        wash(c,blue,w,h);wash(c,violet,w,h);
+        p.setColor(0x50040719);c.drawRect(0,0,w,h,p);
+        // Preserve the neon highlights rather than applying two full-screen color washes.
         // Soft, slowly drifting fog. Reuse the gradient and paths; no allocations per frame.
-        p.setShader(fog);p.setColor(0xFFFFFFFF);p.setAlpha(115);
+        p.setShader(fog);p.setColor(0xFFFFFFFF);p.setAlpha(62);
         for(int j=0;j<3;j++) {
             float x=w*(.18f+j*.32f+.14f*(float)Math.sin(t*.22f+j*2));
-            c.save();c.translate(x,h*(.76f+j*.06f));c.scale(w*.55f,h*.36f);c.drawCircle(0,0,1,p);c.restore();
+            c.save();c.translate(x,h*(.76f+j*.06f));c.scale(w*.46f,h*.24f);c.drawCircle(0,0,1,p);c.restore();
         }
         p.setShader(null);p.setAlpha(255);
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,h/850f));
@@ -152,7 +152,10 @@ final class Re6LauncherArt extends Drawable {
         }
         @Override public void draw(Canvas c){
             if(halo==null)return;Rect b=getBounds();p.setShader(halo);c.drawRect(b,p);
-            p.setShader(line);p.setAlpha(active?255:155);float y=b.exactCenterY();c.drawRect(b.left,y-1,b.right,y+1,p);p.setShader(null);p.setAlpha(255);
+            p.setShader(line);p.setAlpha(active?255:155);
+            float y=animated ? b.top+b.height()*.79f : b.exactCenterY();
+            if(animated){p.setAlpha(65);c.drawRect(b.left,y-3,b.right,y+3,p);p.setAlpha(active?255:155);}
+            c.drawRect(b.left,y-1,b.right,y+1,p);p.setShader(null);p.setAlpha(255);
             if(animated && active && ValueAnimator.areAnimatorsEnabled()) {
                 float phase=(SystemClock.uptimeMillis()%2400L)/2400f;
                 float x=b.left+b.width()*phase;
