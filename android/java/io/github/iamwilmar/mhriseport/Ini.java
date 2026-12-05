@@ -164,6 +164,17 @@ final class Ini {
         save();
     }
 
+    // Retire the old always-on diagnostic default without changing rendering settings.
+    void applyA840LightweightDiagnostics() {
+        if (folder == null) return;
+        load();
+        if (values.containsKey("re6_a840_diagnostics_v2")) return;
+        if (!values.containsKey("no_re6_shadow_log") && !new File(folder, "no_re6_shadow_log").exists())
+            values.put("no_re6_shadow_log", "1");
+        values.put("re6_a840_diagnostics_v2", "1");
+        save();
+    }
+
     String get(String name) {
         return values.get(name);
     }
