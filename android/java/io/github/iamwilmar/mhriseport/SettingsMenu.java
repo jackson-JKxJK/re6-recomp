@@ -171,11 +171,7 @@ final class SettingsMenu {
 
     void show() { dialog.show(); }
 
-    private void changed() {
-        if (section == 0 && page == null && graphicsPresetValue != null) {
-            String[] names = {"Personalizado", "Baixo", "Médio", "Alto"};
-            graphicsPresetValue.setText(names[ini.graphicsPreset()] + "  ▾");
-        } activity.refresh(); }
+    private void changed() { activity.refresh(); }
 
     // ---- sections -------------------------------------------------------------------------------------------------------
 
@@ -251,7 +247,6 @@ final class SettingsMenu {
         }
         switch (section) {
             case 0:
-                buildGraphicsPreset();
                 buildResolution();
                 pageRow(tr("Display and FPS", "显示与帧率"), tr("Screen options, FPS limit and performance overlay.", "显示选项、帧率限制及性能监视。"), this::buildDisplay);
                 pageRow(tr("GPU driver", "GPU 驱动"), tr("Which Vulkan driver the game uses.", "游戏使用的 Vulkan 驱动。"), this::buildDriver);
@@ -278,7 +273,7 @@ final class SettingsMenu {
             case 3: buildMultiplayer(); break;
             case 4: buildMods(); break;
             case 5:
-                pageRow("Diagnóstico", "Relatórios de erros e registros técnicos.", this::buildDebug);
+                pageRow("Compatibilidade", "Ajustes de geometria, shaders e drivers.", this::buildCompatibility);
                 pageRow("Testes avançados", "Ajustes experimentais de compatibilidade e sincronização.", this::buildExperimentalPerformance);
                 buildMenuSettings();
                 break;
@@ -317,30 +312,12 @@ final class SettingsMenu {
                     }
                     resetArmed = false;
                     ini.reset(SWITCHES);
+                    ini.disableOptionalDiagnostics();
                     build();
                 });
     }
 
     static final String[] FPS_CAPS = {null, "fps_20", "fps_25", "fps_30", "fps_40", "fps_45", "60fps", "fps_90", "fps_120", "fps_144"};
-
-    private TextView graphicsPresetValue;
-
-    private void buildGraphicsPreset() {
-        header("Qualidade gráfica");
-        String[] labels = {"Personalizado", "Baixo", "Médio", "Alto"};
-        String[] choices = {"Baixo — 540p, sem sombras, AF desligado",
-                "Médio — 720p, sombras, AF 4x mínimo",
-                "Alto — 1080p, sombras, AF 16x"};
-        int current = ini.graphicsPreset();
-        graphicsPresetValue = row("Preset gráfico", labels[current] + "  ▾",
-                "Altera resolução, sombras e filtragem de texturas. Mantém FPS, driver e correções de compatibilidade. Reinicie o jogo para aplicar resolução e filtragem.",
-                x -> dropDown("Preset gráfico", choices, ini.graphicsPreset() - 1, k -> {
-                    ini.applyGraphicsPreset(k + 1);
-                    changed();
-                    build();
-                }), false);
-        note("Você pode ajustar cada opção manualmente. Resolução e filtragem exigem reiniciar o jogo.");
-    }
 
     // ---- Filters: the VHS and PS1 looks and the colour filter (nvn/picture_filter.cpp; live) ----
     private int iniNumber(String name) {
@@ -939,84 +916,6 @@ final class SettingsMenu {
                 }));
     }
 
-    // Switches for testing drivers and collecting logs. Same files as always (see the options table in the README), just
-    // with a name here. Most of them are only read at start-up.
-    private static native byte[] nativeLuaReport();
-
-    // What the Lua runtime did since the game started, in the settings menu's own look: where it stands, then its log
-    // (scripts loaded or failed, reloads), errors in red
-    private void showLuaReport() {
-        String text = new String(nativeLuaReport(), java.nio.charset.StandardCharsets.UTF_8).trim();
-        String state;
-        switch (ModUi.runtime()) {
-            case 2: state = tr("Running: the scripts are loaded.", "运行中：脚本已加载。"); break;
-            case 1: state = tr("Ready: the scripts load once you're in the village or a quest.", "已就绪：进入村庄或任务后加载脚本。"); break;
-            default: state = tr("Not running: no Lua scripts were installed when the game started.", "未运行：游戏启动时没有安装 Lua 脚本。");
-        }
-        final Dialog d = new Dialog(activity);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout box = new LinearLayout(activity);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(16), dp(12), dp(16), dp(14));
-        box.setBackground(plate(PANEL, 2, 0));
-        TextView title = text("Lua / TDB", 20, GOLD, true);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        box.addView(title);
-        box.addView(rule(RED, 2));
-        box.addView(rule(GREEN, 1));
-        TextView now = text(state, 16, CREAM, false);
-        now.setPadding(0, dp(12), 0, dp(8));
-        box.addView(now);
-
-        LinearLayout lines = new LinearLayout(activity);
-        lines.setOrientation(LinearLayout.VERTICAL);
-        lines.setPadding(dp(10), dp(8), dp(10), dp(8));
-        lines.setBackground(plate(ROW, 1, 0));
-        if (text.isEmpty()) lines.addView(text(tr("Nothing logged yet.", "暂无记录。"), 14, DIM, false));
-        for (String line : text.split("\n")) {
-            if (line.isEmpty()) continue;
-            boolean bad = line.contains("rror") || line.contains("failed") || line.contains(" hook: ");
-            TextView t = text(line, 13, bad ? 0xFFF08070 : CREAM, false);
-            t.setTypeface(Typeface.MONOSPACE);
-            t.setTextIsSelectable(true);
-            t.setPadding(0, dp(2), 0, dp(2));
-            lines.addView(t);
-        }
-        ScrollView scroll = new ScrollView(activity);
-        scroll.addView(lines);
-        DisplayMetrics m = activity.getResources().getDisplayMetrics();
-        box.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-
-        LinearLayout buttons = new LinearLayout(activity);
-        buttons.setPadding(0, dp(14), 0, 0);
-        TextView copy = button(tr("Copy", "复制"), false);
-        copy.setOnClickListener(v -> {
-            android.content.ClipboardManager clip =
-                    (android.content.ClipboardManager) activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-            if (clip != null) clip.setPrimaryClip(android.content.ClipData.newPlainText("Lua / TDB", state + "\n" + text));
-            d.dismiss();
-        });
-        TextView ok = button(tr("OK", "确定"), true);
-        ok.setOnClickListener(v -> d.dismiss());
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, dp(48), 1);
-        half.setMargins(dp(4), 0, dp(4), 0);
-        buttons.addView(copy, half);
-        buttons.addView(ok, new LinearLayout.LayoutParams(half));
-        box.addView(buttons);
-
-        d.setContentView(box);
-        Window w = d.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            // (as tall as the log needs, the lines scrolling past 80% of the screen)
-            box.measure(View.MeasureSpec.makeMeasureSpec(Math.min(dp(720), (int) (m.widthPixels * 0.8f)), View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            int tall = Math.min(box.getMeasuredHeight(), (int) (m.heightPixels * 0.8f));
-            w.setLayout(Math.min(dp(720), (int) (m.widthPixels * 0.8f)), tall);
-        }
-        d.show();
-    }
-
     private void modChanged(File dir) {
         modChanged(ModFiles.gameFiles(dir), ModFiles.scripts(dir));
     }
@@ -1035,9 +934,8 @@ final class SettingsMenu {
                 });
     }
 
-    private void buildDebug() {
+    private void buildCompatibility() {
         if (GameActivity.luaBuild(activity)) {
-            action("Lua / TDB", tr("View startup script results.", "查看启动时脚本的运行结果。"), this::showLuaReport);
             flag(tr("Object Explorer", "对象浏览器"),
                     tr("REFramework's explorer in the MOD UI: search the game's types, see their fields and methods, and "
                             + "read a manager's fields live. For writing scripts. Takes effect on the next start.",
@@ -1045,29 +943,7 @@ final class SettingsMenu {
                     "object_explorer", false);
         }
         String next = tr(" Takes effect on the next start.", "下次启动生效。");
-        note(tr("For testing drivers and sending logs. If the game looks right, leave all of this as it is.", "用于测试驱动和收集日志。画面正常时可保留默认设置。"));
-        header(tr("Log", "日志"));
-        flag(tr("Detailed log", "详细日志"),
-                tr("Writes much more to log.txt (every draw's state, textures…). Slower: only for a report.", "将每次绘制的状态、纹理等写入 log.txt，会降低性能。仅建议在收集报告时开启。"),
-                "verbose_log", false);
-        flag(tr("GPU breadcrumbs", "GPU 执行标记"),
-                tr("Logs which pass the GPU stops at when the driver drops work (black screen). Slower.", "在驱动丢弃工作、画面变黑时记录 GPU 停在哪个渲染阶段。会降低性能。") + next,
-                "breadcrumbs", false);
-        action(tr("Profile one GPU frame", "分析一帧 GPU 耗时"),
-                tr("Writes how long each pass of one frame takes to the log (\"perfil GPU\" lines). Use it where it's slow.", "将一帧各渲染阶段的耗时写入日志的「perfil GPU」行。请在性能较差的位置使用。"),
-                () -> {
-                    trigger("profile_gpu", "");
-                    dialog.dismiss();
-                });
-        flag(tr("Performance stats", "性能统计"),
-                tr("Every 10 seconds, where the port's CPU time goes (\"perfil\" lines in the log), without the rest of "
-                        + "the detailed log. Turn it on, play a minute, and send the report.", "每 10 秒将 CPU 耗时分布写入日志的「perfil」行。开启后游玩一分钟再保存报告即可。"),
-                "perf_stats", false);
-        header(tr("Shadow diagnostics", "阴影诊断"));
-        flag(tr("Shadow diagnostic log", "阴影诊断日志"),
-                tr("Records depth writes, missing shadow textures and comparison samplers every five seconds. Enable only to investigate glitches.",
-                        "每五秒记录深度写入、缺失阴影纹理与比较采样器。仅排查问题时启用。"),
-                "no_re6_shadow_log", true);
+        header("Geometria");
         flag(tr("Test: refresh vertex data", "测试：刷新顶点数据"),
                 tr("Check vertex data on each submission. Test black triangles with this first.", "每次提交检查顶点数据。先用此项测试黑色三角形。"),
                 "no_lazy_vertices", false);
@@ -1077,33 +953,13 @@ final class SettingsMenu {
         flag(tr("Test: bypass vertex cache", "测试：绕过顶点缓存"),
                 tr("Copy vertex ranges again instead of caching. Diagnostic only; may lower FPS and increase heat.", "重新复制顶点范围而非缓存。仅用于诊断，可能降低帧率并增加发热。"),
                 "no_vertex_cache", false);
-        flag(tr("Test: log missing draws", "测试：记录未绘制项"),
-                tr("Log skipped draws and shader waits once per second in log.txt. Turn off after reproducing the glitch.", "每秒记录跳过的绘制和着色器等待到 log.txt。复现后关闭。"),
-                "log_skips", false);
-        header(tr("Bug report", "问题报告"));
+        header("Compilação de pipelines");
         flag(tr("Compile pipelines synchronously", "同步编译管线"),
                 tr("Diagnostic: wait for graphics pipelines instead of skipping draws while they compile. May cause initial stutter.", "诊断：等待图形管线编译，避免暂时跳过绘制。首次可能卡顿。"),
                 "no_async_pipelines", false);
         flag(tr("Protect critical rendering passes", "保护关键渲染通道"),
                 tr("Wait for depth, stencil and transparency pipelines instead of dropping draws. Keep other compilation asynchronous.", "等待深度、模板和透明度管线，避免跳过绘制。其他管线仍可异步编译。"),
                 "allow_async_critical", true);
-        note(tr("For testers: stand where the problem shows, tap Capture this frame, wait a few seconds, then Save the "
-                + "report and send the zip from your Download folder.", "在能看到问题的位置点「捕获当前帧」，稍等几秒，再保存报告。压缩包位于下载目录。") + (reportStatus != null ? "\n" + reportStatus : ""));
-        action(tr("Capture this frame", "捕获当前帧"),
-                tr("Saves the next frame's pictures (every render target, depth and shadow maps) and a trace of its draws "
-                        + "to the log. The game stutters for a moment. Old captures are cleared first.", "保存下一帧的渲染目标、深度、阴影纹理及绘制记录。捕获时会短暂停顿，并先清理旧捕获。"),
-                () -> {
-                    BugReport.capture(folder);
-                    reportStatus = tr("Frame captured. Wait a few seconds before saving the report.", "已请求捕获，请稍等几秒再保存报告。");
-                    dialog.dismiss();
-                });
-        action(tr("Save the report", "保存报告"),
-                tr("Puts log.txt, your settings and the captured frame into Download/mhrise-report.zip, to send.", "将 log.txt、设置及已捕获的帧保存到 Download/mhrise-report.zip。"),
-                this::saveReport);
-        flag(tr("Capture button", "悬浮捕获按钮"),
-                tr("A small round button over the game, so a frame can be captured right where the problem shows without "
-                        + "opening this menu. Tap it to capture, hold it to save the report, drag it out of the way.", "轻点悬浮按钮可捕获当前帧，长按可保存报告，拖动可调整位置。"),
-                CaptureButton.SWITCH, false);
         header(tr("Shaders", "着色器"));
         flag(tr("Remove unused shader functions", "移除未使用的着色器函数"),
                 tr("Strips shader code that's never called before the driver sees it. Qualcomm's driver (512.863) "
@@ -2378,23 +2234,6 @@ final class SettingsMenu {
         } catch (IOException e) {
             return null;
         }
-    }
-
-    // ---- bug report -------------------------------------------------------------------------------------------------
-
-    private static String reportStatus;
-
-    private void trigger(String name, String content) {
-        BugReport.trigger(folder, name, content);
-    }
-
-    private void saveReport() {
-        reportStatus = tr("Saving the report…", "正在保存报告…");
-        build();
-        BugReport.save(folder, chinese, done -> activity.runOnUiThread(() -> {
-            reportStatus = done;
-            build();
-        }));
     }
 
     // The ASTC cache (runtime: nvn/astc.cpp): in the app's files folder, or the data folder with astc_cache_in_data_folder

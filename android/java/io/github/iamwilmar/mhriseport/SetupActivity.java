@@ -66,7 +66,7 @@ public final class SetupActivity extends Activity {
     private DumpScanner.Result found;  // the game files of the game folder, once scanned
 
     private LinearLayout body, buttons;
-    private TextView status, selectedDriverLine, selectedPresetLine;
+    private TextView status, selectedDriverLine, selectedFileStatus;
     private boolean homePage;
 
     @Override
@@ -86,7 +86,7 @@ public final class SetupActivity extends Activity {
         }
         if (shown && !waitingAccess) {
             if (selectedDriverLine != null) selectedDriverLine.setText(driverSummary());
-            if (selectedPresetLine != null) selectedPresetLine.setText(presetSummary());
+            if (selectedFileStatus != null) selectedFileStatus.setText(fileStatusSummary());
             return;
         }
         boolean requested=waitingAccess;
@@ -378,18 +378,14 @@ public final class SetupActivity extends Activity {
                     .setPositiveButton("Selecionar pasta",(d,w)->chooseGameFolder()).show();
             return;
         }
-        final Ini ini=new Ini(data);
-        final int current=ini.graphicsPreset();
-        final String[] options={"Baixo  ·  540p","Médio  ·  720p","Alto  ·  1080p"};
         new AlertDialog.Builder(this,android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                .setTitle("Qualidade gráfica")
-                .setSingleChoiceItems(options,current-1,(d,which)->{
-                    ini.applyGraphicsPreset(which+1);
-                    if(selectedPresetLine!=null)selectedPresetLine.setText(presetSummary());
-                    d.dismiss();
-                }).setNegativeButton("Fechar",null)
-                .setNeutralButton("Pasta de dados",(d,w)->showBrowser(data,true))
-                .show();
+                .setTitle("Configurações")
+                .setItems(new String[]{"Pasta de dados","Pasta do jogo","Driver gráfico"},(d,which)->{
+                    if(which==0)showBrowser(data,true);
+                    else if(which==1)chooseGameFolder();
+                    else startActivity(new Intent(this,DriverActivity.class));
+                })
+                .setNegativeButton("Fechar",null).show();
     }
 
     private void showHome(){
@@ -447,28 +443,19 @@ public final class SetupActivity extends Activity {
         selectedDriverLine=text(driverSummary(),10,DIM,false);
         selectedDriverLine.setTypeface(Typeface.DEFAULT);
         meta.addView(selectedDriverLine);
-        selectedPresetLine=text(presetSummary(),10,readyToPlay()?DIM:ALERT,false);
-        selectedPresetLine.setTypeface(Typeface.DEFAULT);
-        selectedPresetLine.setPadding(0,dp(3),0,0);
-        meta.addView(selectedPresetLine);
+        selectedFileStatus=text(fileStatusSummary(),10,readyToPlay()?DIM:ALERT,false);
+        selectedFileStatus.setTypeface(Typeface.DEFAULT);
+        selectedFileStatus.setPadding(0,dp(3),0,0);
+        meta.addView(selectedFileStatus);
         buttons.addView(meta);
         if(readyToPlay())play.requestFocus();
         else {View folder=buttons.getChildAt(4);if(folder!=null)folder.requestFocus();}
         if(launcherArt!=null){launcherArt.bind(body,six);launcherArt.highlight(play);}
     }
 
-    private String presetSummary() {
-        // Informational only: an unavailable configuration must never prevent the launcher opening.
+    private String fileStatusSummary() {
         if(!Environment.isExternalStorageManager())return "Permissão de arquivos necessária";
         if(!readyToPlay())return "Selecione a pasta do jogo";
-        try {
-            File data=saved(DATA_FILE);
-            if(data!=null && data.isDirectory()) {
-                String[] names={"Personalizado","Baixo","Médio","Alto"};
-                int preset=new Ini(data).graphicsPreset();
-                return "Preset: "+names[preset]+"  •  Arquivos verificados";
-            }
-        } catch(RuntimeException ignored) { }
         return "Arquivos do jogo localizados";
     }
 
@@ -514,6 +501,7 @@ public final class SetupActivity extends Activity {
                 launchIni.applyA840RefinedDefaults();
                 launchIni.applyA840LightweightDiagnostics();
             }
+            launchIni.disableOptionalDiagnostics();
             try {
                 ModFiles.prepareForLaunch(data);
             } catch (IOException e) {
@@ -581,7 +569,7 @@ public final class SetupActivity extends Activity {
     // A new page: title, the line under it, an empty body, the status line and an empty row of buttons
     private void page(String title, String intro, Runnable redraw) {
         selectedDriverLine = null;
-        selectedPresetLine = null;
+        selectedFileStatus = null;
         int pad = dp(14);
         LinearLayout whole = new LinearLayout(this);
         whole.setOrientation(LinearLayout.VERTICAL);
