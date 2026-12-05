@@ -65,7 +65,7 @@ public final class SetupActivity extends Activity {
     private DumpScanner.Result found;  // the game files of the game folder, once scanned
 
     private LinearLayout body, buttons;
-    private TextView status;
+    private TextView status, selectedDriverLine;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -82,7 +82,10 @@ public final class SetupActivity extends Activity {
             shown = false;
             return;
         }
-        if (shown) return;  // coming back from the background doesn't change the screen
+        if (shown) {
+            if (selectedDriverLine != null) selectedDriverLine.setText(driverSummary());
+            return;
+        }  // coming back from the background does not rescan game files
         shown = true;
         File data = saved(DATA_FILE);
         DumpScanner.Result saved = data != null ? DumpScanner.load(data) : null;
@@ -435,6 +438,9 @@ public final class SetupActivity extends Activity {
             right.addView(check(false, tr("Select the game folder again to configure saves automatically.", "重新选择游戏文件夹以自动配置存档。")));
         }
 
+        selectedDriverLine = line(driverSummary(), GOLD);
+        right.addView(selectedDriverLine);
+
         Button first = null;
         if (ready) first = action(tr("Start game", "启动游戏"), true, v -> startGame());
         Button changeGame = action(r.ready() ? tr("Game folder", "游戏文件夹") : tr("Choose game folder", "选择游戏文件夹"), !r.ready(),
@@ -443,6 +449,15 @@ public final class SetupActivity extends Activity {
         action(tr("GPU driver", "GPU 驱动"), false, v -> startActivity(new Intent(this, DriverActivity.class)));
         if (message != null) say(message.get(), color);
         first.requestFocus();
+    }
+
+    private String driverSummary() {
+        String chosen = Drivers.chosen(this);
+        String name = tr("System driver", "系统驱动");
+        if (chosen != null) for (Drivers.Driver driver : Drivers.list(this)) {
+            if (driver.dir.getName().equals(chosen)) { name = driver.name; break; }
+        }
+        return "VULKAN  /  " + name;
     }
 
     private void startGame() {
@@ -535,6 +550,7 @@ public final class SetupActivity extends Activity {
 
     // A new page: title, the line under it, an empty body, the status line and an empty row of buttons
     private void page(String title, String intro, Runnable redraw) {
+        selectedDriverLine = null;
         int pad = dp(14);
         LinearLayout whole = new LinearLayout(this);
         whole.setOrientation(LinearLayout.VERTICAL);
