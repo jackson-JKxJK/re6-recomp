@@ -11,6 +11,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -602,27 +603,32 @@ private:
             gpu_work_seen_ = work;
             gpu_seen_at_ = now;
         }
-        if (read_file("/proc/self/statm", buf, sizeof buf)) {
-            unsigned long size = 0, resident = 0;
-            if (sscanf(buf, "%lu %lu", &size, &resident) == 2)
-                ram_app_ = static_cast<float>(resident * static_cast<double>(getpagesize()) / 1073741824.0);
-        }
-        if (read_file("/proc/meminfo", buf, sizeof buf)) {
-            unsigned long total = 0, available = 0;
-            if (const char* t = strstr(buf, "MemTotal:")) sscanf(t + 9, "%lu", &total);
-            if (const char* a = strstr(buf, "MemAvailable:")) sscanf(a + 13, "%lu", &available);
-            if (total) ram_total_ = total / 1048576.0f, ram_used_ = (total - std::min(total, available)) / 1048576.0f;
+        if (!NVN_FLAG("no_hud_ram")) {
+            if (read_file("/proc/self/statm", buf, sizeof buf)) {
+                unsigned long size = 0, resident = 0;
+                if (sscanf(buf, "%lu %lu", &size, &resident) == 2)
+                    ram_app_ = static_cast<float>(resident * static_cast<double>(getpagesize()) / 1073741824.0);
+            }
+            if (read_file("/proc/meminfo", buf, sizeof buf)) {
+                unsigned long total = 0, available = 0;
+                if (const char* t = strstr(buf, "MemTotal:")) sscanf(t + 9, "%lu", &total);
+                if (const char* a = strstr(buf, "MemAvailable:")) sscanf(a + 13, "%lu", &available);
+                if (total) ram_total_ = total / 1048576.0f, ram_used_ = (total - std::min(total, available)) / 1048576.0f;
+            }
         }
         // The game's frames: their average length over the last half second or so, and the 1 % low (the fps of the
         // slowest 1 % of the last 300)
-        if (!intervals_.empty()) {
+        if (!NVN_FLAG("no_hud_frametime") && !intervals_.empty()) {
             const size_t n = std::min<size_t>(intervals_.size(), 15);
             double sum = 0;
             for (size_t k = intervals_.size() - n; k < intervals_.size(); k++) sum += intervals_[k];
             frame_ms_ = static_cast<float>(sum / n);
-            std::vector<double> sorted(intervals_.begin(), intervals_.end());
-            const size_t at = sorted.size() - 1 - sorted.size() / 100;
-            std::nth_element(sorted.begin(), sorted.begin() + at, sorted.end());
+            // The history is capped at 300 intervals; avoid a heap allocation per HUD sample.
+            std::array<double, 300> sorted;
+            const size_t count = intervals_.size();
+            std::copy(intervals_.begin(), intervals_.end(), sorted.begin());
+            const size_t at = count - 1 - count / 100;
+            std::nth_element(sorted.begin(), sorted.begin() + at, sorted.begin() + count);
             low_fps_ = sorted[at] > 0 ? static_cast<float>(1000.0 / sorted[at]) : 0.0f;
         }
     }

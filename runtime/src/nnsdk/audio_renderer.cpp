@@ -309,6 +309,8 @@ struct Renderer {
     bool started = false;
     std::vector<std::unique_ptr<Voice>> voices;
     std::vector<std::unique_ptr<Mix>> mixes;
+    // Scratch order rebuilt under g_mutex; keep capacity across audio frames.
+    std::vector<Mix*> mix_order;
     std::vector<std::unique_ptr<Splitter>> splitters;
     std::vector<std::unique_ptr<Effect>> effects;
     std::vector<std::unique_ptr<MemoryPool>> pools;
@@ -761,7 +763,8 @@ void render_frame(Renderer& r, int16_t* pcm) {
         send(v.dest, src, v.channels, v.vol, v.prev, n);
     }
     // Sub mixes before the mixes they feed (a few: ordering by a fixed-point pass is enough).
-    std::vector<Mix*> order;
+    auto& order = r.mix_order;
+    order.clear();
     for (auto& m : r.mixes)
         if (!m->final) order.push_back(m.get());
     auto feeds = [](const Mix* a, const Mix* b) {  // does a send to b

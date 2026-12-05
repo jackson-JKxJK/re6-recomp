@@ -172,9 +172,12 @@ std::string host_path(const char* path, Mount* out = nullptr) {
     std::string name = colon ? std::string(path, colon - path) : path;
     const char* rest = colon ? colon + 1 : "";
     while (*rest == '/') rest++;
-    if ((name == "rom" || name == "app") && *rest)  // (RE6 mounts its RomFS as "app")
+    if ((name == "rom" || name == "app") && *rest) {  // (RE6 mounts its RomFS as "app")
+        std::string modded;
         for (const std::string& root : mod_roots()) {
-            const std::string modded = root + "/" + rest;
+            modded.assign(root);
+            modded += '/';
+            modded += rest;
             struct stat st;
             if (stat(modded.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
                 static std::atomic<int> logged{0};
@@ -186,6 +189,7 @@ std::string host_path(const char* path, Mount* out = nullptr) {
                 return modded;
             }
         }
+    }
     std::string host;
     {
         std::lock_guard lock(g_mounts_m);
@@ -499,10 +503,14 @@ Result OpenDirectory(DirectoryHandle* out, const char* path, int mode) {
         return kPathNotFound;
     }
     auto* dir = new Directory;
+    std::string entry_path = p + "/";
+    const size_t prefix_size = entry_path.size();
     while (dirent* e = readdir(d)) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        entry_path.resize(prefix_size);
+        entry_path += e->d_name;
         struct stat st;
-        if (stat((p + "/" + e->d_name).c_str(), &st) != 0) continue;
+        if (stat(entry_path.c_str(), &st) != 0) continue;
         bool is_dir = S_ISDIR(st.st_mode);
         if (!(mode & (is_dir ? kDirOpenDirs : kDirOpenFiles))) continue;
         DirectoryEntry entry{};

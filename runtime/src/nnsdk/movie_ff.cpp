@@ -160,9 +160,9 @@ struct Demuxer {
 
     // Lee del contenedor la próxima muestra de una pista elegida (ya convertida a Annex B). Con m cogido.
     bool read_one(Pend* out) {
+        AVPacket* p = av_packet_alloc();
+        if (!p) return false;
         for (;;) {
-            AVPacket* p = av_packet_alloc();
-            if (!p) return false;
             if (av_read_frame(fmt, p) < 0) {
                 av_packet_free(&p);
                 return false;
@@ -171,7 +171,7 @@ struct Demuxer {
             for (int i = 0; i < ntracks; i++)
                 if (map[i] == p->stream_index) track = i;
             if (track < 0 || !(selected & (1ull << p->stream_index))) {
-                av_packet_free(&p);
+                av_packet_unref(p);
                 continue;
             }
             out->track = track;
@@ -179,6 +179,7 @@ struct Demuxer {
             const uint8_t* d = p->data;
             int n = p->size;
             if (nal_len[track] > 0) {  // H.264 con prefijos de longitud -> Annex B
+                if (n > 0) out->sample.reserve(static_cast<size_t>(n));
                 int L = nal_len[track];
                 int q = 0;
                 while (q + L <= n) {
