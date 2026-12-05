@@ -106,15 +106,17 @@ final class TouchPad extends View {
     private final Glyphs glyphs = new Glyphs();
     private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG), barText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
+    private final android.graphics.DashPathEffect selectionDash = new android.graphics.DashPathEffect(new float[]{12, 8}, 0);
+    private final Paint.FontMetrics toolbarMetrics = new Paint.FontMetrics();
     // The player's pictures for the controls (Controls.image), loaded once per imageVersion
-    private final android.graphics.Bitmap[] bitmaps = new android.graphics.Bitmap[Ctl.values().length];
+    private final android.graphics.Bitmap[] bitmaps = new android.graphics.Bitmap[CONTROLS.length];
     private int bitmapsVersion = -1;
 
     private android.graphics.Bitmap bitmap(Ctl c) {
         if (bitmapsVersion != cfg.imageVersion) {
             java.util.Arrays.fill(bitmaps, null);
             java.util.Arrays.fill(shapes, null);
-            for (Ctl x : Ctl.values())
+            for (Ctl x : CONTROLS)
                 if (cfg.image[x.ordinal()]) {
                     bitmaps[x.ordinal()] = android.graphics.BitmapFactory.decodeFile(cfg.imageFile(x).getPath());
                     if (bitmaps[x.ordinal()] != null) shapes[x.ordinal()] = Outline.of(bitmaps[x.ordinal()]);
@@ -154,7 +156,7 @@ final class TouchPad extends View {
             return o;
         }
     }
-    private final Outline[] shapes = new Outline[Ctl.values().length];
+    private final Outline[] shapes = new Outline[CONTROLS.length];
 
     // For a picture in its own shape: the touch inside it (true), outside (false), or no shape to go by (null)
     private Boolean insidePicture(Ctl c, float x, float y) {
@@ -206,7 +208,7 @@ final class TouchPad extends View {
     };
     private final Finger[] fingers = new Finger[MAX_FINGERS];
     private long pulse;  // L3 / R3 de un toque corto en un stick, unos instantes
-    private final boolean[] latched = new boolean[Ctl.values().length];  // tap to hold: pressed until tapped again
+    private final boolean[] latched = new boolean[CONTROLS.length];  // tap to hold: pressed until tapped again
     private float lx, ly, rx, ry;
     private int sticksOn;
     private long lastButtons = -1;
@@ -325,7 +327,7 @@ final class TouchPad extends View {
     private Ctl hit(float x, float y) {
         Ctl best = null;
         float bestD = Float.MAX_VALUE;
-        for (Ctl c : Ctl.values()) {
+        for (Ctl c : CONTROLS) {
             if (!active(c) || (!editing && !cfg.shown[c.ordinal()])) continue;
             float r = radius(c), dx = x - cx(c), dy = y - cy(c);
             final int shape = cfg.shape[c.ordinal()];
@@ -879,17 +881,19 @@ final class TouchPad extends View {
     private void update(boolean moving) {
         long buttons = pulse;
         if (!editing)
-            for (Ctl c : Ctl.values())
+            for (Ctl c : CONTROLS)
                 if (latched[c.ordinal()] && cfg.hold[c.ordinal()] && active(c)) buttons |= cfg.buttons(c);
         int on = 0;
-        for (Finger f : fingers) {
-            if (f.id < 0 || f.ctl == null || editing) continue;
-            buttons |= f.mask;
-            if (f.ctl == Ctl.LSTICK) on |= 1;
-            if (f.ctl == Ctl.RSTICK) on |= 2;
+        if (!editing) {
+            for (Finger f : fingers) {
+                if (f.id < 0) continue;
+                if (f.camera) on |= 2;
+                if (f.ctl == null) continue;
+                buttons |= f.mask;
+                if (f.ctl == Ctl.LSTICK) on |= 1;
+                if (f.ctl == Ctl.RSTICK) on |= 2;
+            }
         }
-        for (Finger f : fingers)
-            if (f.id >= 0 && f.camera && !editing) on |= 2;
         if (on == 0 && (rx != 0 || ry != 0)) on |= 2;  // (the last swipe's stick going back to the middle)
         sticksOn = on;
         if (buttons != lastButtons || on != 0 || lastSticks != on) {
@@ -927,13 +931,23 @@ final class TouchPad extends View {
         boolean changed = false;
         if (changedArea != null) changedArea.setEmpty();
         boolean live = animateControls && !editing;
+        long pressedMask = 0, seenMask = 0;
+        if (live) {
+            for (Finger f : fingers) {
+                if (f.id < 0 || f.ctl == null) continue;
+                long bit = 1L << f.ctl.ordinal();
+                // Match pressed(): the first finger on MENU decides whether its drag is a press.
+                if ((seenMask & bit) == 0 && (f.ctl != Ctl.MENU || !f.moved)) pressedMask |= bit;
+                seenMask |= bit;
+            }
+        }
         for (Ctl ctl : CONTROLS) {
             if (!active(ctl)) continue;
             int k = ctl.ordinal();
             boolean left = ctl == Ctl.LSTICK, right = ctl == Ctl.RSTICK;
             long clickBit = left || ctl == Ctl.L3 ? Controls.LSTICK : right || ctl == Ctl.R3 ? Controls.RSTICK : 0;
             boolean down = live && !left && !right && ctl != Ctl.DPAD &&
-                    (pressed(ctl) || (latched[k] && cfg.hold[k]));
+                    ((pressedMask & (1L << k)) != 0 || (latched[k] && cfg.hold[k]));
             boolean held = live && ((left && (sticksOn & 1) != 0) || (right && (sticksOn & 2) != 0));
             int dirs = live && ctl == Ctl.DPAD ? dpadHeld() : 0;
             float x = live && left ? lx : live && right ? rx : 0;
@@ -1007,11 +1021,16 @@ final class TouchPad extends View {
     // The grid's step: a fortieth of the screen's height
     private float gridStep() { return getHeight() / 40f; }
 
+    private final RectF[] barBounds = new RectF[BAR_ITEMS];
+
     private RectF barItem(int i) {
         float h = getHeight() * 0.085f, w = getHeight() * 0.17f, gap = h * 0.3f;
         float total = BAR_ITEMS * w + (BAR_ITEMS - 1) * gap;
         float x = (getWidth() - total) / 2 + i * (w + gap), y = getHeight() * 0.18f;
-        return new RectF(x, y, x + w, y + h);
+        RectF b = barBounds[i];
+        if (b == null) barBounds[i] = b = new RectF();
+        b.set(x, y, x + w, y + h);
+        return b;
     }
     private boolean zh() { return SettingsMenu.usesChinese(getContext()); }
     private String tr(String en, String zh) { return SettingsMenu.localize(getContext(), en, zh); }
@@ -1052,7 +1071,7 @@ final class TouchPad extends View {
                                 "自定义按键已满 " + Controls.COMBOS + " 个，请先在 设置 → 组合键 里清除一个。");
                         break;
                     }
-                    Ctl c = Ctl.values()[Ctl.COMBO1.ordinal() + k];
+                    Ctl c = CONTROLS[Ctl.COMBO1.ordinal() + k];
                     float[] p = cfg.place[c.ordinal()];
                     p[0] = 0.5f;
                     p[1] = 0.5f;
@@ -1134,7 +1153,7 @@ final class TouchPad extends View {
                 barPaint.setStyle(Paint.Style.STROKE);
                 barPaint.setStrokeWidth(getHeight() * 0.004f);
                 barPaint.setColor(Glyphs.GOLD);
-                barPaint.setPathEffect(new android.graphics.DashPathEffect(new float[] {12, 8}, 0));
+                barPaint.setPathEffect(selectionDash);
                 float r = radius(ctl) * 1.25f;
                 c.drawCircle(cx(ctl), cy(ctl), r, barPaint);
                 barPaint.setPathEffect(null);
@@ -1254,10 +1273,6 @@ final class TouchPad extends View {
         }
     }
 
-    private boolean pressed(Ctl ctl) {
-        for (Finger f : fingers) if (f.id >= 0 && f.ctl == ctl && !editing) return ctl != Ctl.MENU || !f.moved;
-        return false;
-    }
     private int dpadHeld() {
         int d = 0;
         for (Finger f : fingers) if (f.id >= 0 && f.ctl == Ctl.DPAD) d |= f.dirs;
@@ -1267,6 +1282,8 @@ final class TouchPad extends View {
     private void drawBar(Canvas c) {
         barText.setTextSize(getHeight() * 0.034f);
         barText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        barText.getFontMetrics(toolbarMetrics);
+        float textOffset = (toolbarMetrics.ascent + toolbarMetrics.descent) / 2;
         for (int i = 0; i < BAR_ITEMS; i++) {
             RectF b = barItem(i);
             barPaint.setStyle(Paint.Style.FILL);
@@ -1277,8 +1294,7 @@ final class TouchPad extends View {
             barPaint.setColor(Glyphs.BRONZE);
             c.drawRect(b, barPaint);
             barText.setColor(i == BAR_DONE ? Glyphs.DEEP : Glyphs.CREAM);
-            Paint.FontMetrics m = barText.getFontMetrics();
-            c.drawText(barLabel(i), b.centerX(), b.centerY() - (m.ascent + m.descent) / 2, barText);
+            c.drawText(barLabel(i), b.centerX(), b.centerY() - textOffset, barText);
         }
         // debajo, qué hacer
         barText.setTextSize(getHeight() * 0.03f);

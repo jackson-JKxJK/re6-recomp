@@ -121,8 +121,11 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
     // The frame rate the game is limited to (Display → FPS limit): the touch controls animate no faster
     private int gameFps() {
         File folder = SettingsMenu.gameFolder(this);
-        if (folder == null) return 30;
-        Ini ini = new Ini(folder);
+        return gameFps(folder == null ? null : new Ini(folder));
+    }
+
+    private int gameFps(Ini ini) {
+        if (ini == null) return 30;
         if (ini.on("60fps")) return 60;
         for (int fps : new int[] {45, 40, 25, 20})
             if (ini.on("fps_" + fps)) return fps;
@@ -418,8 +421,12 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
 
     // GPU boost (Performance): on while the game is in front, if the switch is on and the GPU is an Adreno
     private void applyTurbo(boolean front) {
-        File folder = SettingsMenu.gameFolder(this);
-        boolean on = front && folder != null && new Ini(folder).on("adreno_turbo") && GpuInfo.read(folder).adreno();
+        File folder = front ? SettingsMenu.gameFolder(this) : null;
+        applyTurbo(front, folder, folder == null ? null : new Ini(folder));
+    }
+
+    private void applyTurbo(boolean front, File folder, Ini ini) {
+        boolean on = front && folder != null && ini != null && ini.on("adreno_turbo") && GpuInfo.read(folder).adreno();
         try {
             nativeTurbo(on);
         } catch (UnsatisfiedLinkError ignored) {
@@ -540,7 +547,12 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
     private void showCapture() {
         if (!shown) return;
         File folder = SettingsMenu.gameFolder(this);
-        boolean want = folder != null && new Ini(folder).on(CaptureButton.SWITCH);
+        showCapture(folder == null ? null : new Ini(folder));
+    }
+
+    private void showCapture(Ini ini) {
+        if (!shown) return;
+        boolean want = ini != null && ini.on(CaptureButton.SWITCH);
         if (want == (capture != null)) return;
         if (!want) {
             try {
@@ -625,11 +637,14 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
         controls.save();
         updateControllerHiding();
         applyPad();
-        pad.setGameFps(gameFps());
+        // Read the settings once per refresh instead of reopening mhr.ini for each subsystem.
+        File folder = SettingsMenu.gameFolder(this);
+        Ini ini = folder == null ? null : new Ini(folder);
+        pad.setGameFps(gameFps(ini));
         pad.invalidate();
-        showCapture();
-        pad.setModsAvailable(luaScripts());
-        applyTurbo(true);
+        showCapture(ini);
+        pad.setModsAvailable(luaScripts(folder, ini));
+        applyTurbo(true, folder, ini);
     }
 
     void startEditing() {
@@ -966,8 +981,12 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
     private boolean luaScripts() {
         if (!luaBuild(this)) return false;
         File folder = SettingsMenu.gameFolder(this);
-        if (folder == null) return false;
-        if (new Ini(folder).on("object_explorer")) return true;
+        return luaScripts(folder, folder == null ? null : new Ini(folder));
+    }
+
+    private boolean luaScripts(File folder, Ini ini) {
+        if (!luaBuild(this) || folder == null || ini == null) return false;
+        if (ini.on("object_explorer")) return true;
         try {
             for (ModFiles.Mod m : ModFiles.list(folder))
                 if (m.on && new File(m.dir, "reframework/autorun").isDirectory()) return true;
