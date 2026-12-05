@@ -1,146 +1,110 @@
 package io.github.iamwilmar.mhriseport;
 
-import android.graphics.Canvas;
-import android.graphics.ColorFilter;
-import android.graphics.LinearGradient;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.PixelFormat;
-import android.graphics.RadialGradient;
-import android.graphics.Rect;
-import android.graphics.Shader;
-import android.graphics.drawable.Drawable;
+import android.content.Context;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.view.View;
+import java.util.Random;
 
-/** Original biohazard operations artwork, generated once per size. No game assets, bitmaps or animation. */
+/** Original static cellular artwork inspired by the RE6 main menu. */
 final class Re6LauncherArt extends Drawable {
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private Shader base, cold, alarm, vignette;
-    private final Path grid = new Path(), circuit = new Path(), traces = new Path(), hazard = new Path();
-    private float cx, cy, radius;
-    private int alpha = 255;
-
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path[] cells = new Path[42];
+    private final Shader[] membranes = new Shader[42];
+    private final Path fibres = new Path();
+    private Shader base, blue, violet, vignette;
+    private float unit;
     @Override protected void onBoundsChange(Rect b) {
-        super.onBoundsChange(b);
-        float w = b.width(), h = b.height();
-        if (w <= 0 || h <= 0) return;
-        base = new LinearGradient(0, 0, w, h,
-                new int[]{0xFF070D13, 0xFF132A36, 0xFF0A1821, 0xFF100C13},
-                new float[]{0f, .37f, .72f, 1f}, Shader.TileMode.CLAMP);
-        cold = new RadialGradient(w * .73f, h * .42f, Math.max(w, h) * .52f,
-                new int[]{0x70518596, 0x00518596}, null, Shader.TileMode.CLAMP);
-        alarm = new RadialGradient(w * .05f, h * .74f, Math.max(w, h) * .38f,
-                new int[]{0x755C1927, 0x005C1927}, null, Shader.TileMode.CLAMP);
-        vignette = new RadialGradient(w * .50f, h * .50f, Math.max(w, h) * .62f,
-                new int[]{0x00000000, 0xB6000308}, null, Shader.TileMode.CLAMP);
-        grid.reset();
-        float step = Math.max(12f, h / 19f);
-        for (float x = 0; x < w; x += step) { grid.moveTo(x, 0); grid.lineTo(x, h); }
-        for (float y = 0; y < h; y += step) { grid.moveTo(0, y); grid.lineTo(w, y); }
-        traces.reset();
-        for (int i = 0; i < 12; i++) {
-            float y = h * (.12f + i * .071f);
-            traces.moveTo(0, y);
-            traces.lineTo(w * .10f, y);
-            traces.lineTo(w * .15f, y - h * .035f);
-            traces.lineTo(w * .28f, y - h * .035f);
-        }
-        circuit.reset();
-        for (int i = 0; i < 6; i++) {
-            float x = w * (.69f + i * .065f);
-            circuit.moveTo(x, 0);
-            circuit.lineTo(x - w * .08f, h * .27f);
-            circuit.lineTo(x - w * .02f, h * .50f);
-            circuit.lineTo(x - w * .12f, h);
-        }
-        cx = w * .79f; cy = h * .51f; radius = h * .38f;
-        // Three interlocking containment lobes: a faint, original warning emblem in the scanner.
-        hazard.reset();
-        for (int i = 0; i < 3; i++) {
-            double angle = Math.toRadians(-90 + i * 120);
-            float x = cx + (float)Math.cos(angle) * radius * .36f;
-            float y = cy + (float)Math.sin(angle) * radius * .36f;
-            hazard.addCircle(x, y, radius * .32f, Path.Direction.CW);
+        float w=b.width(), h=b.height();
+        if(w<=0||h<=0)return;
+        unit=h/5.2f;
+        base=new LinearGradient(0,0,w,h,new int[]{0xFF03040A,0xFF10152D,0xFF060712},null,Shader.TileMode.CLAMP);
+        blue=new RadialGradient(w*.68f,h*.48f,w*.56f,new int[]{0x884252A4,0x00202D70},null,Shader.TileMode.CLAMP);
+        violet=new RadialGradient(w*.88f,h*.12f,w*.32f,new int[]{0x665C397F,0x002F1A58},null,Shader.TileMode.CLAMP);
+        vignette=new RadialGradient(w*.56f,h*.5f,Math.max(w,h)*.66f,new int[]{0,0x22000000,0xD9000000},new float[]{0,.48f,1},Shader.TileMode.CLAMP);
+        Random r=new Random(602012);fibres.reset();
+        float[] xs=new float[42],ys=new float[42];
+        for(int i=0;i<42;i++){
+            int col=i%7,row=i/7;
+            float x=w*(.12f+col*.16f)+(row%2)*w*.065f+(r.nextFloat()-.5f)*unit*.36f;
+            float y=h*(-.10f+row*.24f)+(r.nextFloat()-.5f)*unit*.36f;
+            xs[i]=x;ys[i]=y;
+            float rx=w*.105f*(.76f+r.nextFloat()*.38f),ry=unit*(.76f+r.nextFloat()*.45f);
+            Path cell=new Path();
+            for(int k=0;k<6;k++){
+                double a=Math.PI*k/3+.16;
+                float qx=x+(float)Math.cos(a)*rx*(.88f+r.nextFloat()*.22f);
+                float qy=y+(float)Math.sin(a)*ry*(.88f+r.nextFloat()*.22f);
+                if(k==0)cell.moveTo(qx,qy);else cell.lineTo(qx,qy);
+            }
+            cell.close();cells[i]=cell;
+            membranes[i]=new LinearGradient(x-rx,y-ry,x+rx,y+ry,new int[]{0x804C5385,0x08080916,0x50131E4C,0x90565D91},null,Shader.TileMode.CLAMP);
+            if(i>=7){fibres.moveTo(x,y);fibres.cubicTo(x-rx*.8f,y-ry*.65f,xs[i-7]+rx*.8f,ys[i-7]+ry*.4f,xs[i-7],ys[i-7]);}
         }
     }
-
-    @Override public void draw(Canvas c) {
-        Rect b = getBounds();
-        if (b.isEmpty() || base == null) return;
-        c.save();
-        c.translate(b.left, b.top);
-        float w = b.width(), h = b.height();
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFFFFFFFF);
-        paint.setAlpha(alpha);
-        paint.setShader(base); c.drawRect(0, 0, w, h, paint);
-        paint.setShader(cold); c.drawRect(0, 0, w, h, paint);
-        paint.setShader(alarm); c.drawRect(0, 0, w, h, paint);
-        paint.setShader(null);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(1f, h / 600f));
-        paint.setColor(0x196DB4C8); c.drawPath(grid, paint);
-        paint.setColor(0x386FAFC1); c.drawPath(circuit, paint);
-        paint.setColor(0x397C494F); c.drawPath(traces, paint);
-        paint.setColor(0x486AA7B8);
-        c.drawCircle(cx, cy, radius, paint);
-        c.drawCircle(cx, cy, radius * .76f, paint);
-        c.drawCircle(cx, cy, radius * .15f, paint);
-        c.drawArc(cx - radius * 1.08f, cy - radius * 1.08f, cx + radius * 1.08f, cy + radius * 1.08f,
-                -72, 138, false, paint);
-        paint.setStrokeWidth(Math.max(2f, h / 140f));
-        paint.setColor(0x397DB7C2); c.drawPath(hazard, paint);
-        paint.setColor(0x75BA5158);
-        c.drawArc(cx - radius, cy - radius, cx + radius, cy + radius, 135, 66, false, paint);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFFFFFFFF);
-        paint.setAlpha(alpha);
-        paint.setShader(vignette); c.drawRect(0, 0, w, h, paint);
-        paint.setShader(null);
-        c.restore();
+    private void wash(Canvas c,Shader s,float w,float h){
+        p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);p.setShader(s);c.drawRect(0,0,w,h,p);p.setShader(null);
     }
-
-    static Drawable plate(int fill, int edge, int accent, float stroke, float cut) {
-        return new TacticalPlate(fill, edge, accent, stroke, cut);
+    @Override public void draw(Canvas c){
+        Rect b=getBounds();if(base==null||b.isEmpty())return;
+        c.save();c.translate(b.left,b.top);float w=b.width(),h=b.height();
+        wash(c,base,w,h);wash(c,blue,w,h);wash(c,violet,w,h);
+        for(int i=0;i<cells.length;i++){
+            if(cells[i]==null)continue;
+            p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);p.setShader(membranes[i]);c.drawPath(cells[i],p);p.setShader(null);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(unit*.072f);p.setColor(0x30373D71);c.drawPath(cells[i],p);
+            p.setStrokeWidth(unit*.019f);p.setColor(0x536D78AC);c.drawPath(cells[i],p);
+        }
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1,unit*.01f));p.setColor(0x285C6CBE);c.drawPath(fibres,p);
+        wash(c,vignette,w,h);c.restore();
     }
-
-    private static final class TacticalPlate extends Drawable {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path shape = new Path(), marks = new Path();
-        private final int fill, edge, accent;
-        private final float stroke, cut;
-        private int opacity = 255;
-
-        TacticalPlate(int fill, int edge, int accent, float stroke, float cut) {
-            this.fill = fill; this.edge = edge; this.accent = accent;
-            this.stroke = stroke; this.cut = cut;
-        }
-
-        @Override protected void onBoundsChange(Rect b) {
-            float l = b.left + stroke, t = b.top + stroke, r = b.right - stroke, bot = b.bottom - stroke;
-            float k = Math.max(0, Math.min(cut, Math.min(r-l, bot-t) * .25f));
-            shape.reset();
-            shape.moveTo(l + k, t); shape.lineTo(r, t); shape.lineTo(r, bot-k);
-            shape.lineTo(r-k, bot); shape.lineTo(l, bot); shape.lineTo(l, t+k); shape.close();
-            marks.reset();
-            marks.moveTo(l+k, t); marks.lineTo(Math.min(r, l+k+cut*2), t);
-            marks.moveTo(r-k, bot); marks.lineTo(Math.max(l, r-k-cut*2), bot);
-        }
-
-        private void color(int value) {
-            p.setColor(value);
-            p.setAlpha((value >>> 24) * opacity / 255);
-        }
-        @Override public void draw(Canvas c) {
-            p.setStyle(Paint.Style.FILL); color(fill); c.drawPath(shape, p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(stroke); color(edge); c.drawPath(shape, p);
-            p.setStrokeWidth(stroke * 2); color(accent); c.drawPath(marks, p);
-        }
-        @Override public void setAlpha(int a) { opacity = a; invalidateSelf(); }
-        @Override public void setColorFilter(ColorFilter f) { p.setColorFilter(f); invalidateSelf(); }
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    static Drawable selection(boolean primary){
+        StateListDrawable s=new StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_pressed},new Flare(true));
+        s.addState(new int[]{android.R.attr.state_focused},new Flare(true));
+        s.addState(new int[0],primary?new Flare(false):new ColorDrawable(0));
+        return s;
     }
-
-    @Override public void setAlpha(int a) { alpha = a; invalidateSelf(); }
-    @Override public void setColorFilter(ColorFilter f) { paint.setColorFilter(f); invalidateSelf(); }
-    @Override public int getOpacity() { return PixelFormat.OPAQUE; }
+    private static final class Flare extends Drawable{
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final boolean active;
+        private Shader halo,line;
+        Flare(boolean a){active=a;}
+        @Override protected void onBoundsChange(Rect b){
+            if(b.isEmpty())return;
+            halo=new LinearGradient(0,b.top,0,b.bottom,new int[]{0,active?0xA44550BE:0x60333A92,active?0x704056A8:0x404A4D83,0},new float[]{0,.46f,.65f,1},Shader.TileMode.CLAMP);
+            line=new LinearGradient(b.left,0,b.right,0,new int[]{0,0xAA5579F9,0xE3C4CCFF,0x665052D0,0},new float[]{0,.18f,.44f,.78f,1},Shader.TileMode.CLAMP);
+        }
+        @Override public void draw(Canvas c){
+            if(halo==null)return;Rect b=getBounds();p.setShader(halo);c.drawRect(b,p);
+            p.setShader(line);p.setAlpha(active?255:155);float y=b.exactCenterY();c.drawRect(b.left,y-1,b.right,y+1,p);p.setShader(null);p.setAlpha(255);
+        }
+        @Override public void setAlpha(int a){p.setAlpha(a);invalidateSelf();}
+        @Override public void setColorFilter(ColorFilter f){p.setColorFilter(f);invalidateSelf();}
+        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    }
+    /** A stylized six with branching filaments, not an official logo asset. */
+    static final class Emblem extends View{
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path outline=new Path(),threads=new Path();
+        private Shader shade;
+        Emblem(Context c){super(c);setContentDescription("6");}
+        @Override protected void onSizeChanged(int w,int h,int ow,int oh){
+            super.onSizeChanged(w,h,ow,oh);if(w<=0||h<=0)return;
+            p.setTypeface(Typeface.create("serif",Typeface.ITALIC));p.setTextSize(h*.95f);outline.reset();
+            p.getTextPath("6",0,1,(w-p.measureText("6"))/2,h*.83f,outline);
+            shade=new LinearGradient(0,0,w,h,new int[]{0xFFF4ECF9,0xFF6671C1,0xFFC4A8DD,0xFFE4E7FF},null,Shader.TileMode.CLAMP);
+            threads.reset();Random r=new Random(6);
+            for(int i=0;i<56;i++){float x=r.nextFloat()*w,y=r.nextFloat()*h;threads.moveTo(x,y);threads.lineTo(x+(r.nextFloat()-.5f)*w*.5f,y+(r.nextFloat()-.5f)*h*.45f);}
+        }
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c);if(shade==null)return;
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0x604C64D4);c.drawPath(outline,p);
+            p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);p.setShader(shade);c.drawPath(outline,p);p.setShader(null);
+            c.save();c.clipPath(outline);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.8f);p.setColor(0xAEE6D8F8);c.drawPath(threads,p);c.restore();
+        }
+    }
+    @Override public void setAlpha(int a){p.setAlpha(a);invalidateSelf();}
+    @Override public void setColorFilter(ColorFilter f){p.setColorFilter(f);invalidateSelf();}
+    @Override public int getOpacity(){return PixelFormat.OPAQUE;}
 }

@@ -6,7 +6,6 @@ import android.content.SharedPreferences;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Typeface;
-import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -52,10 +51,9 @@ public final class SetupActivity extends Activity {
 
     // (the names are roles, as in SettingsMenu: WINE the page, PANEL a box, ROW a row, LIT a focused row, BRONZE a
     // chosen fill)
-    private static final int PANEL = 0xE60C1822, ROW = 0xEE152733, LIT = 0xFF294B5A;
-    private static final int BRONZE = 0xF0192C38, EDGE = 0xFF456674, GOLD = 0xFF8ED5E1;
-    private static final int CREAM = 0xFFF1F4F1, DIM = 0xFFB4C7CF, GOOD = 0xFF9BD9BD, ALERT = 0xFFFFA383;
-    private static final int CRIMSON = 0xFFB84E51, AMBER = 0xFFE6B77C;
+    private static final int PANEL = 0x95090B1C, ROW = 0x40101732, EDGE = 0x665E6A9A;
+    private static final int GOLD = 0xFFB8CDFF, CREAM = 0xFFF0EFF7, DIM = 0xFFB5B4C8;
+    private static final int GOOD = 0xFFC1D6CF, ALERT = 0xFFFFA6A6;
 
     private File browsing;      // the browser's folder; null: the list of storages
     private boolean forData;    // what the browser is choosing
@@ -384,13 +382,19 @@ public final class SetupActivity extends Activity {
         File game = gameFolder(), data = saved(DATA_FILE);
         boolean dataOk = data != null && data.isDirectory();
         boolean ready = r.ready() && dataOk && !dataSetupFailed;
-        page("CENTRAL DE OPERAÇÕES",
-                ready ? "SISTEMA PRONTO  /  Arquivos verificados. Aguardando início da missão."
-                      : "ATENÇÃO  /  Verifique os itens assinalados antes de iniciar.",
+        page("MENU PRINCIPAL", ready ? "Selecione uma opção." : "Verifique os arquivos do jogo.",
                 () -> showResult(message, color));
         LinearLayout cols = columns();
-
-        LinearLayout left = panel(cols, "01  /  ARQUIVOS DA MISSÃO");
+        buttons.setVisibility(View.GONE);
+        buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.VERTICAL);
+        buttons.setGravity(Gravity.CENTER_VERTICAL);
+        buttons.setPadding(0, dp(6), dp(22), dp(6));
+        cols.addView(buttons, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, .88f));
+        LinearLayout details = new LinearLayout(this);
+        details.setOrientation(LinearLayout.VERTICAL);
+        cols.addView(details, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.12f));
+        LinearLayout left = panel(details, "Arquivos do jogo");
         left.addView(pathLine(game != null ? game.getPath() : tr("None selected", "尚未选择")));
         left.addView(check(r.exefs != null, r.exefs != null ? tr("Game version ", "游戏版本 ") + Game.VERSIONS[Math.max(r.exefsVersion, 0)]
                 : r.exefsProblem != null ? r.exefsProblem.text(chinese)
@@ -405,7 +409,7 @@ public final class SetupActivity extends Activity {
                         " 个 DLC 已跳过。请保留文件夹名称中的标题 ID。"), DIM));
         }
 
-        LinearLayout right = panel(cols, "02  /  DADOS E RENDERIZAÇÃO");
+        LinearLayout right = panel(details, "Dados e configurações");
         right.addView(pathLine(dataOk ? data.getPath() : tr("None selected", "尚未选择")));
         if (dataOk) {
             boolean same = game != null && sameFolder(game, data);
@@ -418,12 +422,12 @@ public final class SetupActivity extends Activity {
         }
 
         right.addView(divider(EDGE));
-        right.addView(technical("DRIVER GRÁFICO", 11, AMBER));
+        right.addView(technical("Driver gráfico", 11, DIM));
         selectedDriverLine = line(driverSummary(), GOLD);
         right.addView(selectedDriverLine);
 
         Button first = null;
-        if (ready) first = action("▶  INICIAR MISSÃO", true, v -> startGame());
+        if (ready) first = action("Jogar", true, v -> startGame());
         Button changeGame = action(r.ready() ? tr("Game folder", "游戏文件夹") : tr("Choose game folder", "选择游戏文件夹"), !r.ready(),
                 v -> showBrowser(game != null && game.isDirectory() ? game : null, false));
         if (first == null) first = changeGame;
@@ -540,46 +544,29 @@ public final class SetupActivity extends Activity {
 
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
-        top.setPadding(pad * 2, dp(6), pad * 2, dp(4));
+        top.setPadding(pad * 2, dp(5), pad * 2, dp(2));
         LinearLayout identity = new LinearLayout(this);
         identity.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout wordmark = new LinearLayout(this);
-        wordmark.setOrientation(LinearLayout.VERTICAL);
-        TextView overline = technical("BIOHAZARD  /  CENTRAL TÁTICA", 10, AMBER);
-        wordmark.addView(overline);
-        TextView brand = text("RESIDENT EVIL", 27, CREAM, true);
-        brand.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        brand.setLetterSpacing(0.16f);
+        TextView brand = text("RESIDENT EVIL", 26, CREAM, false);
+        brand.setTypeface(Typeface.SERIF);
+        brand.setLetterSpacing(.105f);
         brand.setIncludeFontPadding(false);
-        wordmark.addView(brand);
-        identity.addView(wordmark);
-        TextView six = text("6", 45, GOLD, true);
-        six.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC));
-        six.setIncludeFontPadding(false);
-        six.setPadding(dp(8), 0, dp(20), 0);
-        identity.addView(six);
-        View space = new View(this);
-        identity.addView(space, new LinearLayout.LayoutParams(0, 1, 1));
-        LinearLayout telemetry = new LinearLayout(this);
-        telemetry.setOrientation(LinearLayout.VERTICAL);
-        telemetry.setPadding(dp(10), dp(4), dp(10), dp(4));
-        telemetry.setBackground(Re6LauncherArt.plate(0xD012232D, EDGE, GOLD, dp(1), dp(8)));
-        telemetry.addView(technical("RECOMP  /  ARM64", 11, GOLD));
-        telemetry.addView(technical("VULKAN  •  " + Game.VERSION, 10, DIM));
-        identity.addView(telemetry);
+        brand.setShadowLayer(dp(6), 0, 0, 0xFF5369E0);
+        identity.addView(brand);
+        View six = new Re6LauncherArt.Emblem(this);
+        LinearLayout.LayoutParams sixSize = new LinearLayout.LayoutParams(dp(44), dp(51));
+        sixSize.leftMargin = dp(8);
+        identity.addView(six, sixSize);
+        identity.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        identity.addView(text("RECOMP  •  " + Game.VERSION, 11, DIM, false));
         top.addView(identity);
-        top.addView(divider(CRIMSON));
-        LinearLayout heading = new LinearLayout(this);
-        heading.setOrientation(LinearLayout.VERTICAL);
-        heading.setPadding(0, dp(4), 0, dp(2));
-        TextView t = text("»  " + title.toUpperCase(java.util.Locale.ROOT), 17, GOLD, true);
-        t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        t.setLetterSpacing(0.06f);
-        heading.addView(t);
-        TextView i = text(intro, 13, CREAM, false);
-        i.setPadding(dp(12), 0, 0, 0);
-        heading.addView(i);
-        top.addView(heading);
+        top.addView(divider(EDGE));
+        TextView t = text(title.toUpperCase(java.util.Locale.ROOT), 15, GOLD, false);
+        t.setLetterSpacing(.13f);
+        top.addView(t);
+        TextView i = text(intro, 12, DIM, false);
+        i.setPadding(0, dp(2), 0, 0);
+        top.addView(i);
         whole.addView(top);
 
         ScrollView scroll = new ScrollView(this);
@@ -598,7 +585,7 @@ public final class SetupActivity extends Activity {
         buttons = new LinearLayout(this);
         buttons.setGravity(Gravity.CENTER);
         buttons.setPadding(pad, dp(4), pad, dp(6));
-        buttons.setBackgroundColor(0xDF07131B);
+        buttons.setBackgroundColor(0x70040612);
         whole.addView(divider(EDGE));
         whole.addView(buttons);
 
@@ -622,17 +609,22 @@ public final class SetupActivity extends Activity {
         b.setText(label.toUpperCase(java.util.Locale.ROOT));
         b.setAllCaps(false);
         b.setTextColor(CREAM);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        b.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        b.setLetterSpacing(0.035f);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        b.setTypeface(Typeface.SERIF);
+        b.setLetterSpacing(.075f);
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setStateListAnimator(null);
         b.setBackgroundTintList(null);
-        b.setBackground(states(main ? 0xFF702B35 : BRONZE, main ? 0xFFAD4854 : LIT, 1, 8, main));
+        b.setBackground(Re6LauncherArt.selection(main));
+        b.setShadowLayer(dp(3), 0, 0, 0xFF5369E0);
         b.setPadding(dp(12), 0, dp(12), 0);
         b.setOnClickListener(click);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(46), main ? 1.4f : 1f);
+        boolean vertical = buttons.getOrientation() == LinearLayout.VERTICAL;
+        if (vertical) b.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        LinearLayout.LayoutParams lp = vertical
+                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
+                : new LinearLayout.LayoutParams(0, dp(46), main ? 1.4f : 1f);
         lp.setMargins(dp(4), 0, dp(4), 0);
         buttons.addView(b, lp);
         return b;
@@ -653,16 +645,17 @@ public final class SetupActivity extends Activity {
     private LinearLayout panel(LinearLayout parent, String heading) {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
-        p.setBackground(Re6LauncherArt.plate(PANEL, EDGE, GOLD, dp(1), dp(11)));
+        p.setBackgroundColor(PANEL);
         p.setPadding(dp(14), dp(8), dp(14), dp(10));
         if (heading != null) {
             p.addView(technical(heading, 13, GOLD));
             p.addView(divider(EDGE));
         }
-        LinearLayout.LayoutParams lp = parent == body
+        boolean vertical = parent.getOrientation() == LinearLayout.VERTICAL;
+        LinearLayout.LayoutParams lp = vertical
                 ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 : new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
-        if (parent == body) lp.topMargin = dp(10);
+        if (vertical) lp.topMargin = dp(6);
         else if (parent.getChildCount() > 0) lp.leftMargin = dp(12);
         parent.addView(p, lp);
         return p;
@@ -683,7 +676,7 @@ public final class SetupActivity extends Activity {
     private void item(LinearLayout parent, String label, View.OnClickListener click) {
         TextView t = text(label, 15, CREAM, false);
         t.setPadding(dp(12), dp(10), dp(12), dp(10));
-        t.setBackground(states(ROW, LIT, 1, 5, false));
+        t.setBackground(Re6LauncherArt.selection(false));
         t.setFocusable(true);
         t.setClickable(true);
         t.setOnClickListener(click);
@@ -740,14 +733,14 @@ public final class SetupActivity extends Activity {
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTypeface(Typeface.create("serif", bold ? Typeface.BOLD : Typeface.NORMAL));
         return t;
     }
 
     private TextView technical(String label, int sp, int color) {
         TextView t = text(label, sp, color, true);
-        t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        t.setLetterSpacing(0.035f);
+        t.setTypeface(Typeface.SERIF);
+        t.setLetterSpacing(.08f);
         return t;
     }
 
@@ -758,17 +751,6 @@ public final class SetupActivity extends Activity {
         lp.setMargins(0, dp(4), 0, dp(4));
         v.setLayoutParams(lp);
         return v;
-    }
-
-    private StateListDrawable states(int fill, int lit, int strokeDp, int cutDp, boolean main) {
-        StateListDrawable s = new StateListDrawable();
-        int accent = main ? CRIMSON : GOLD;
-        s.addState(new int[]{android.R.attr.state_pressed},
-                Re6LauncherArt.plate(lit, CREAM, accent, dp(strokeDp + 1), dp(cutDp)));
-        s.addState(new int[]{android.R.attr.state_focused},
-                Re6LauncherArt.plate(lit, CREAM, accent, dp(strokeDp + 1), dp(cutDp)));
-        s.addState(new int[0], Re6LauncherArt.plate(fill, main ? CRIMSON : EDGE, accent, dp(strokeDp), dp(cutDp)));
-        return s;
     }
 
     private int dp(int v) {

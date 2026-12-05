@@ -69,8 +69,8 @@ public final class DriverActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(18), dp(10), dp(10), dp(10));
-        TextView title = text(launcher ? "RE6  /  OPERAÇÕES" : "CONFIGURAÇÕES", 22, GOLD, true);
-        title.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        TextView title = text(launcher ? "RESIDENT EVIL 6" : "CONFIGURAÇÕES", 22, GOLD, true);
+        title.setTypeface(Typeface.SERIF);
         title.setLetterSpacing(0.06f);
         TextView sub = text("  »  DRIVER GRÁFICO", 17, CREAM, false);
         TextView close = text("✕", 22, CREAM, false);
@@ -81,7 +81,7 @@ public final class DriverActivity extends Activity {
         top.addView(sub, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         top.addView(close);
         root.addView(top);
-        root.addView(rule(RED, 2));
+        root.addView(rule(GOLD, 1));
         root.addView(rule(EDGE, 1));
 
         list = new LinearLayout(this);
@@ -451,13 +451,8 @@ public final class DriverActivity extends Activity {
         b.setBackground(plate(main ? GOLD : SettingsMenu.selectedFill(), 1, 4));
         if (!getIntent().getBooleanExtra(FROM_GAME, false)) {
             b.setTextColor(0xFFF1F4F1);
-            b.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-            android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
-            int accent = main ? 0xFFB84E51 : 0xFF8ED5E1;
-            states.addState(new int[]{android.R.attr.state_focused}, Re6LauncherArt.plate(0xFF294B5A, 0xFFF1F4F1, accent, dp(2), dp(8)));
-            states.addState(new int[]{android.R.attr.state_pressed}, Re6LauncherArt.plate(0xFF294B5A, 0xFFF1F4F1, accent, dp(2), dp(8)));
-            states.addState(new int[0], Re6LauncherArt.plate(main ? 0xFF702B35 : 0xF0192C38, accent, accent, dp(1), dp(8)));
-            b.setBackground(states);
+            b.setTypeface(Typeface.SERIF);
+            b.setBackground(Re6LauncherArt.selection(main));
             b.setFocusable(true);
         }
         return b;
@@ -483,7 +478,7 @@ public final class DriverActivity extends Activity {
         t.setText(PtBr.get(s));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * scale());
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTypeface(Typeface.create("serif", bold ? Typeface.BOLD : Typeface.NORMAL));
         return t;
     }
 

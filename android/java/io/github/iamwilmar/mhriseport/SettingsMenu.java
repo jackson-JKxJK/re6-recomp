@@ -41,13 +41,13 @@ final class SettingsMenu {
     // The menu's colours: a theme (System > Menu colours), set by applyTheme before anything is drawn. The names are
     // roles: PANEL the window, ROW a row, EDGE the outlines, GOLD the accent (values, the selected tab), CREAM the text,
     // DIM the help, RED and GREEN two more accents; INK the text on an accent fill
-    static int PANEL = 0xF50B1016, ROW = 0xF51B2129, EDGE = 0xFF56606D, GOLD = 0xFFE4D2C4, CREAM = 0xFFF4F3F2,
-            DIM = 0xFFB7BDC7, RED = 0xFFBE4B50, GREEN = 0xFF75B39A;
+    static int PANEL = 0xF5090B1C, ROW = 0xC0141934, EDGE = 0xFF46527C, GOLD = 0xFFBACFFF, CREAM = 0xFFF0EFF7,
+            DIM = 0xFFB5B4C8, RED = 0xFFB75A72, GREEN = 0xFF86BBAA;
     static final int INK = 0xFF06101A;
     static final String THEME_KEY = "theme";
-    // RE6 crimson / cold steel (default), Graphite, Teal.
+    // RE6 indigo / violet (default), Graphite, Teal.
     private static final int[][] THEMES = {
-        {0xF50B1016, 0xF51B2129, 0xFF56606D, 0xFFE4D2C4, 0xFFF4F3F2, 0xFFB7BDC7, 0xFFBE4B50, 0xFF75B39A},
+        {0xF5090B1C, 0xC0141934, 0xFF46527C, 0xFFBACFFF, 0xFFF0EFF7, 0xFFB5B4C8, 0xFFB75A72, 0xFF86BBAA},
         {0xF0121416, 0xFF1C1F23, 0xFF4A5560, 0xFFB8C6D4, 0xFFEDEFF2, 0xFF98A0A8, 0xFF8FA0B0, 0xFF5E9E7A},
         {0xF0081A1A, 0xFF0F2626, 0xFF2A8C8A, 0xFF6EE0D8, 0xFFE6F6F4, 0xFF8CB0AC, 0xFF3CC8C0, 0xFF5EA86E}};
 
@@ -110,14 +110,14 @@ final class SettingsMenu {
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(menuPanel());
+        root.setBackground(theme(activity) == 0 ? new Re6LauncherArt() : menuPanel());
 
         // top bar: the title, where you are, and the X; under it the tabs, then a fine accent line
         LinearLayout top = new LinearLayout(activity);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(18), dp(10), dp(10), dp(4));
         TextView title = text("RE6  /  " + tr("Settings", "设置"), 23, CREAM, true);
-        title.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        title.setTypeface(Typeface.create("serif", Typeface.BOLD));
         title.setLetterSpacing(0.05f);
         sub = text("", 15, DIM, false);
         TextView close = text("✕", 20, CREAM, false);
@@ -125,7 +125,7 @@ final class SettingsMenu {
         close.setBackground(plate(ROW, 1, 16));
         close.setOnClickListener(v -> dialog.dismiss());
         View marker = new View(activity);
-        marker.setBackgroundColor(RED);
+        marker.setBackgroundColor(GOLD);
         LinearLayout.LayoutParams markerLp = new LinearLayout.LayoutParams(dp(4), dp(25));
         markerLp.rightMargin = dp(10);
         top.addView(marker, markerLp);
@@ -133,7 +133,7 @@ final class SettingsMenu {
         top.addView(sub, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         top.addView(close);
         root.addView(top);
-        root.addView(rule(RED, 2));
+        root.addView(rule(GOLD, 1));
 
         folder = gameFolder(activity);
         ini = new Ini(folder);
@@ -213,12 +213,12 @@ final class SettingsMenu {
             tab.setGravity(Gravity.CENTER_HORIZONTAL);
             TextView b = text(names[k], credits ? 13 : 15, on ? GOLD : (credits ? DIM : CREAM), on);
             b.setPadding(dp(17), dp(11), dp(17), dp(10));
-            b.setTypeface(Typeface.create("sans-serif-condensed", on ? Typeface.BOLD : Typeface.NORMAL));
+            b.setTypeface(Typeface.create("serif", on ? Typeface.BOLD : Typeface.NORMAL));
             b.setLetterSpacing(0.025f);
-            if (on) b.setBackground(plate(selectedFill(), 1, 3));
+            if (on) b.setBackground(theme(activity) == 0 ? Re6LauncherArt.selection(true) : plate(selectedFill(), 1, 3));
             tab.addView(b);
             View bar = new View(activity);  // (the selected tab: an accent bar under it)
-            bar.setBackgroundColor(on ? RED : Color.TRANSPARENT);
+            bar.setBackgroundColor(on ? GOLD : Color.TRANSPARENT);
             tab.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
             tab.setOnClickListener(v -> {
                 section = k;
@@ -2210,11 +2210,11 @@ final class SettingsMenu {
 
     private void header(String title) {
         TextView t = text(title.toUpperCase(java.util.Locale.ROOT), 17, GOLD, true);
-        t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        t.setTypeface(Typeface.create("serif", Typeface.BOLD));
         t.setLetterSpacing(0.06f);
         t.setPadding(dp(6), dp(18), 0, dp(6));
         list.addView(t);
-        View line = rule(RED, 1);
+        View line = rule(GOLD, 1);
         list.addView(line);
     }
 
@@ -2248,7 +2248,7 @@ final class SettingsMenu {
         TextView t = text(title, 16, CREAM, false);
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         value.setPadding(dp(10), dp(6), dp(10), dp(6));
-        value.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        value.setTypeface(Typeface.create("serif", Typeface.BOLD));
         value.setBackground(plate(PANEL, 1, 2));
         r.addView(value);
         final TextView helpText = text(help, 13, DIM, false);
@@ -2310,7 +2310,7 @@ final class SettingsMenu {
         top.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         top.addView(close);
         root.addView(top);
-        root.addView(rule(RED, 2));
+        root.addView(rule(GOLD, 1));
         root.addView(rule(GREEN, 1));
         LinearLayout items = new LinearLayout(activity);
         items.setOrientation(LinearLayout.VERTICAL);
