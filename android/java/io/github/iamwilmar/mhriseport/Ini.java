@@ -222,6 +222,55 @@ final class Ini {
         save();
     }
 
+    private static final String[] QUALITY_RES = {"resolution_360", "resolution_540", "resolution_900",
+            "resolution_1080", "resolution_2608x1200"};
+    private static final String[] QUALITY_AF = {"no_af", "game_af", "re6_texture_af8", "re6_texture_ultra"};
+
+    // 0 = custom, 1 = low, 2 = medium, 3 = high. Match actual settings, not a stale preset label.
+    int graphicsPreset() {
+        if (on("dock_mode")) return 0;
+        String res = null, af = null;
+        for (String key : QUALITY_RES) {
+            if (!on(key)) continue;
+            if (res != null) return 0;
+            res = key;
+        }
+        for (String key : QUALITY_AF) {
+            if (!on(key)) continue;
+            if (af != null) return 0;
+            af = key;
+        }
+        if ("resolution_540".equals(res) && "no_af".equals(af) && on("no_shadows")) return 1;
+        if (res == null && (af == null || "game_af".equals(af)) && !on("no_shadows")) return 2;
+        if ("resolution_1080".equals(res) && "re6_texture_ultra".equals(af) && !on("no_shadows")) return 3;
+        return 0;
+    }
+
+    void applyGraphicsPreset(int preset) {
+        if (folder == null || preset < 1 || preset > 3) return;
+        load();
+        for (String key : QUALITY_RES) updateValue(key, null);
+        for (String key : QUALITY_AF) updateValue(key, null);
+        for (String key : new String[]{"low_end", "low_end_prev_res", "low_end_prev_fps", "low_end_prev_fast"})
+            updateValue(key, null);
+        // The resolution options are handheld render resolutions. Do not enable dock mode.
+        updateValue("dock_mode", "0");
+        updateValue("no_shadows", preset == 1 ? "1" : "0");
+        if (preset == 1) {
+            updateValue("resolution_540", "1");
+            updateValue("no_af", "1");
+        } else if (preset == 2) {
+            updateValue("game_af", "1");
+        } else {
+            updateValue("resolution_1080", "1");
+            updateValue("re6_texture_ultra", "1");
+        }
+        // Prevent one-time default initialization from overwriting explicit presets.
+        values.put("opt_display_initialized", "1");
+        values.put("re6_texture_default_v1", "1");
+        save();
+    }
+
     void disableRemovedBoost() {
         if(folder==null)return;
         load();

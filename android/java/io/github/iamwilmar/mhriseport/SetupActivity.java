@@ -69,6 +69,7 @@ public final class SetupActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        applyLauncherFullscreen();
         chinese = SettingsMenu.usesChinese(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
@@ -102,6 +103,30 @@ public final class SetupActivity extends Activity {
         else if (waitingAccess) showBrowser(null, false);  // (back from the permission screen with it on)
         else showWelcome();
         waitingAccess = false;
+    }
+
+    private void applyLauncherFullscreen() {
+        android.view.Window window = getWindow();
+        window.setNavigationBarColor(0xFF050710);
+        window.setStatusBarColor(0xFF050710);
+        window.setNavigationBarContrastEnforced(false);
+        window.setStatusBarContrastEnforced(false);
+        window.setDecorFitsSystemWindows(false);
+        android.view.WindowManager.LayoutParams attributes=window.getAttributes();
+        attributes.layoutInDisplayCutoutMode=android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        window.setAttributes(attributes);
+        android.view.WindowInsetsController bars=window.getInsetsController();
+        if(bars!=null){
+            bars.setSystemBarsAppearance(0,android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    |android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+            bars.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            bars.hide(android.view.WindowInsets.Type.systemBars());
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(focused)applyLauncherFullscreen();
     }
 
     @Override protected void onPause(){
@@ -453,7 +478,7 @@ public final class SetupActivity extends Activity {
         buttons=new LinearLayout(this);
         buttons.setOrientation(LinearLayout.VERTICAL);
         buttons.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(Math.min(dp(360),getResources().getDisplayMetrics().widthPixels-dp(56)),LinearLayout.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(Math.min(dp(470),Math.max(dp(180),getResources().getDisplayMetrics().widthPixels-dp(76))),LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.gravity=Gravity.CENTER_HORIZONTAL;
         body.addView(buttons,lp);
         Button play=action("JOGAR",true,v->startGame());
@@ -463,6 +488,8 @@ public final class SetupActivity extends Activity {
         selectedDriverLine=line(driverSummary(),DIM);
         selectedDriverLine.setGravity(Gravity.CENTER);
         selectedDriverLine.setTextSize(11);
+        selectedDriverLine.setLetterSpacing(.055f);
+        selectedDriverLine.setPadding(0,dp(9),0,dp(4));
         body.addView(selectedDriverLine);
         play.requestFocus();
         if(launcherArt!=null)launcherArt.highlight(play);
@@ -580,10 +607,12 @@ public final class SetupActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setPadding(pad * 2, dp(5), pad * 2, dp(2));
+        if(home)top.setPadding(dp(35),dp(8),dp(35),dp(2));
         LinearLayout identity = new LinearLayout(this);
         identity.setGravity(home ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
-        if(home)identity.setOrientation(LinearLayout.VERTICAL);
-        TextView brand = text("RESIDENT EVIL", 26, CREAM, false);
+        identity.setOrientation(LinearLayout.HORIZONTAL);
+        identity.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        TextView brand = text("RESIDENT EVIL", home ? 30 : 26, CREAM, false);
         brand.setTypeface(Typeface.SERIF);
         brand.setLetterSpacing(.105f);
         brand.setIncludeFontPadding(false);
@@ -591,9 +620,13 @@ public final class SetupActivity extends Activity {
         View six = new Re6LauncherArt.Emblem(this);
         if(home){
             int height=getResources().getDisplayMetrics().heightPixels;
-            int logoHeight=Math.min(dp(106),Math.max(dp(60),height/4));
-            identity.addView(six,new LinearLayout.LayoutParams(logoHeight*3/5,logoHeight));
-            identity.addView(brand);
+            int logoHeight=Math.min(dp(100),Math.max(dp(58),height/4));
+            brand.setGravity(Gravity.START | Gravity.BOTTOM);
+            brand.setPadding(0,0,0,dp(5));
+            identity.addView(brand,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams logoSize=new LinearLayout.LayoutParams(logoHeight*3/5,logoHeight);
+            logoSize.leftMargin=dp(10);
+            identity.addView(six,logoSize);
         }else{
             identity.addView(brand);
             LinearLayout.LayoutParams sixSize=new LinearLayout.LayoutParams(dp(44),dp(51));
@@ -603,7 +636,7 @@ public final class SetupActivity extends Activity {
         }
         launcherArt.bind(whole,six);
         top.addView(identity);
-        top.addView(divider(EDGE));
+        top.addView(divider(home ? 0xA08D9BD6 : EDGE));
         TextView t = text(title.toUpperCase(java.util.Locale.ROOT), 15, GOLD, false);
         t.setLetterSpacing(.13f);
         if(!home)top.addView(t);
@@ -616,6 +649,7 @@ public final class SetupActivity extends Activity {
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(pad * 2, 0, pad * 2, pad);
+        if(home){scroll.setFillViewport(true);body.setGravity(Gravity.CENTER);scroll.setVerticalScrollBarEnabled(false);}
         scroll.addView(body);
         whole.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
@@ -629,15 +663,16 @@ public final class SetupActivity extends Activity {
         buttons.setGravity(Gravity.CENTER);
         buttons.setPadding(pad, dp(4), pad, dp(6));
         buttons.setBackgroundColor(0x70040612);
-        whole.addView(divider(EDGE));
+        if(!home)whole.addView(divider(EDGE));
         whole.addView(buttons);
 
         whole.setOnApplyWindowInsetsListener((v, insets) -> {  // (the buttons stay above the system's bar)
-            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            android.graphics.Insets safe=insets.getInsets(android.view.WindowInsets.Type.displayCutout());
+            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
             return insets;
         });
         setContentView(whole);
+        applyLauncherFullscreen();
         launcherArt.setRunning(true);
         if(android.animation.ValueAnimator.areAnimatorsEnabled()){whole.setAlpha(.25f);whole.animate().alpha(1f).setDuration(220).start();}
     }
@@ -661,15 +696,18 @@ public final class SetupActivity extends Activity {
         b.setMinimumWidth(0);
         b.setStateListAnimator(null);
         b.setBackgroundTintList(null);
-        b.setBackground(Re6LauncherArt.selection(main,true));
+        b.setBackground(Re6LauncherArt.selection(main && showInstallation,true));
+        if (!showInstallation) b.setTextSize(TypedValue.COMPLEX_UNIT_SP,19);
+        b.setFocusable(true);
+        b.setFocusableInTouchMode(true);
         b.setOnFocusChangeListener((v,focused)->{if(focused)v.playSoundEffect(android.view.SoundEffectConstants.NAVIGATION_DOWN);});
         b.setShadowLayer(dp(3), 0, 0, 0xFF5369E0);
         b.setPadding(dp(12), 0, dp(12), 0);
-        b.setOnClickListener(click);
+        b.setOnClickListener(v->{v.requestFocus();click.onClick(v);});
         boolean vertical = buttons.getOrientation() == LinearLayout.VERTICAL;
         if (vertical) b.setGravity(showInstallation ? Gravity.CENTER_VERTICAL | Gravity.LEFT : Gravity.CENTER);
         LinearLayout.LayoutParams lp = vertical
-                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(showInstallation ? 44 : 38))
+                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(showInstallation ? 44 : 42))
                 : new LinearLayout.LayoutParams(0, dp(46), main ? 1.4f : 1f);
         lp.setMargins(dp(4), 0, dp(4), 0);
         buttons.addView(b, lp);

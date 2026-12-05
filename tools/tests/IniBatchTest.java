@@ -33,6 +33,26 @@ public final class IniBatchTest {
             saved = new Ini(dir.toFile());
             check(saved.get("color_hue") == null && !saved.on("color_tint"));
             check("keep".equals(saved.get("unrelated")));
+            saved.setOn("fps_45", true);
+            saved.setOn("a840_safe_render", true);
+            saved.setOn("resolution_2608x1200", true);
+            Files.createFile(dir.resolve("resolution_900"));
+            saved.applyGraphicsPreset(1);
+            saved = new Ini(dir.toFile());
+            check(saved.graphicsPreset() == 1 && saved.on("no_shadows") && saved.on("no_af"));
+            check(!saved.on("resolution_900") && !Files.exists(dir.resolve("resolution_900")));
+            check(saved.on("fps_45") && saved.on("a840_safe_render"));
+            saved.applyGraphicsPreset(2);
+            saved.applyOptDisplayDefaults();
+            saved.applyRe6TextureDefault();
+            check(saved.graphicsPreset() == 2 && !saved.on("no_shadows") && saved.on("game_af"));
+            saved.applyGraphicsPreset(3);
+            check(saved.graphicsPreset() == 3 && saved.on("resolution_1080") && saved.on("re6_texture_ultra"));
+            saved.setOn("no_shadows", true);
+            check(saved.graphicsPreset() == 0);
+            saved.applyGraphicsPreset(1);
+            check(new Ini(dir.toFile()).graphicsPreset() == 1);
+            check("keep".equals(saved.get("unrelated")) && saved.on("fps_45"));
         } finally {
             try (var paths = Files.walk(dir)) {
                 for (Path p : paths.sorted(Comparator.reverseOrder()).toArray(Path[]::new))

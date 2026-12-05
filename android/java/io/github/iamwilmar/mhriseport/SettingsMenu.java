@@ -171,7 +171,11 @@ final class SettingsMenu {
 
     void show() { dialog.show(); }
 
-    private void changed() { activity.refresh(); }
+    private void changed() {
+        if (section == 0 && page == null && graphicsPresetValue != null) {
+            String[] names = {"Personalizado", "Baixo", "Médio", "Alto"};
+            graphicsPresetValue.setText(names[ini.graphicsPreset()] + "  ▾");
+        } activity.refresh(); }
 
     // ---- sections -------------------------------------------------------------------------------------------------------
 
@@ -247,12 +251,13 @@ final class SettingsMenu {
         }
         switch (section) {
             case 0:
+                buildGraphicsPreset();
                 buildResolution();
                 pageRow(tr("Display and FPS", "显示与帧率"), tr("Screen options, FPS limit and performance overlay.", "显示选项、帧率限制及性能监视。"), this::buildDisplay);
                 pageRow(tr("GPU driver", "GPU 驱动"), tr("Which Vulkan driver the game uses.", "游戏使用的 Vulkan 驱动。"), this::buildDriver);
                 buildGraphics();
                 header(tr("More", "更多"));
-                pageRow(tr("Performance", "性能"), "Modo leve, CPU, memória e shaders.", () -> { buildLowEnd(); buildPerformance(); });
+                pageRow(tr("Performance", "性能"), "CPU, memória e shaders.", this::buildPerformance);
                 pageRow(tr("Advanced graphics", "高级图形"), tr("Driver workarounds, geometry and shader diagnostics.", "驱动兼容、几何与着色器诊断。"), this::buildGraphicsAdvanced);
                 pageRow(tr("Frame generation", "帧生成"), tr("Frames made between the game's.", "在游戏帧之间插入生成的帧。"), this::buildFrameGen);
                 pageRow(tr("Filters", "滤镜"), tr("The VHS and PS1 looks and the colour filter.", "录像带滤镜、PS1 风格滤镜与色彩滤镜。"), this::buildFilters);
@@ -316,62 +321,25 @@ final class SettingsMenu {
                 });
     }
 
-    // ---- Performance mode (low-end preset): one row that sets the resolution and the frame rate for a weak
-    // phone, and puts them back as they were when it's turned off ----
-    static final String[] RESOLUTIONS = {null, "resolution_360", "resolution_540", "resolution_900", "resolution_1080", "resolution_2608x1200"};
-    // Caps under 60: Low-end mode lifts them to 60 (people turn it on for the frame rate; it never lowers it)
-    static final java.util.Set<String> SLOW_CAPS = new java.util.HashSet<>(java.util.Arrays.asList("fps_20", "fps_25", "fps_30", "fps_40", "fps_45"));
     static final String[] FPS_CAPS = {null, "fps_20", "fps_25", "fps_30", "fps_40", "fps_45", "60fps", "fps_90", "fps_120", "fps_144"};
 
-    private String chosen(String[] files) {
-        for (int i = files.length - 1; i > 0; i--)
-            if (has(files[i])) return files[i];
-        return "";
-    }
+    private TextView graphicsPresetValue;
 
-    private void choose(String[] files, String name) {
-        ini.select(files, name);
-    }
-
-    private int lowEnd() {
-        String v = ini.get("low_end");
-        if (v == null) return 0;
-        try {
-            return Math.max(0, Math.min(2, Integer.parseInt(v.trim())));
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
-    private void buildLowEnd() {
-        header(tr("Performance mode", "性能模式"));
-        choice(tr("Low-end mode", "低性能模式"),
-                tr("For weak phones, in one step, for a higher frame rate: it lowers the resolution and never the frame "
-                        + "rate (a limit under 60 goes up to 60; a higher one stays). On: 540p. Toaster: 360p, for the "
-                        + "weakest ones. Both check textures less often too. Off puts back the resolution and frame rate you "
-                        + "had. The resolution takes effect on the next start, the frame rate at once.",
-                        "为性能较弱的手机一键提升帧率：只降低分辨率，不会降低帧率（帧率上限低于 60 的会提到 60，高于 60 的保持不变）。开：540p。极低：360p，适合最弱的机器。两者都会降低纹理检查频率。关闭后恢复之前的分辨率和帧率。分辨率下次启动生效，帧率立即生效。"),
-                new String[] {tr("Off", "关"), tr("On", "开"), tr("Toaster", "极低")}, this::lowEnd, v -> {
-                    int was = lowEnd();
-                    if (v == was) return;
-                    if (was == 0) {
-                        ini.set("low_end_prev_res", chosen(RESOLUTIONS));
-                        ini.set("low_end_prev_fps", chosen(FPS_CAPS));
-                        ini.set("low_end_prev_fast", has("fast_textures") ? "1" : "0");
-                    }
-                    ini.set("low_end", v == 0 ? null : String.valueOf(v));
-                    if (v == 0) {
-                        String r = ini.get("low_end_prev_res"), f = ini.get("low_end_prev_fps");
-                        choose(RESOLUTIONS, r == null ? "" : r);
-                        choose(FPS_CAPS, f == null ? "" : f);
-                        put("fast_textures", "1".equals(ini.get("low_end_prev_fast")));
-                    } else {
-                        choose(RESOLUTIONS, v == 2 ? "resolution_360" : "resolution_540");
-                        if (SLOW_CAPS.contains(chosen(FPS_CAPS))) choose(FPS_CAPS, "60fps");
-                        put("fast_textures", true);
-                    }
-                    build();  // (the resolution and frame rate rows below show the new values)
-                });
+    private void buildGraphicsPreset() {
+        header("Qualidade gráfica");
+        String[] labels = {"Personalizado", "Baixo", "Médio", "Alto"};
+        String[] choices = {"Baixo — 540p, sem sombras, AF desligado",
+                "Médio — 720p, sombras, AF 4x mínimo",
+                "Alto — 1080p, sombras, AF 16x"};
+        int current = ini.graphicsPreset();
+        graphicsPresetValue = row("Preset gráfico", labels[current] + "  ▾",
+                "Altera resolução, sombras e filtragem de texturas. Mantém FPS, driver e correções de compatibilidade. Reinicie o jogo para aplicar resolução e filtragem.",
+                x -> dropDown("Preset gráfico", choices, current - 1, k -> {
+                    ini.applyGraphicsPreset(k + 1);
+                    changed();
+                    build();
+                }), false);
+        note("Você pode ajustar cada opção manualmente. Resolução e filtragem exigem reiniciar o jogo.");
     }
 
     // ---- Filters: the VHS and PS1 looks and the colour filter (nvn/picture_filter.cpp; live) ----
