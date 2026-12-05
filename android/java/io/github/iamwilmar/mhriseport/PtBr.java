@@ -489,7 +489,7 @@ final class PtBr {
     static {
         STRINGS.put("Shadow diagnostics", "Diagnóstico de sombras");
         STRINGS.put("Shadow diagnostic log", "Log de diagnóstico das sombras");
-        STRINGS.put("Records depth writes, missing shadow textures and comparison samplers every five seconds. Enabled by default.", "Registra escritas de profundidade, texturas de sombras ausentes e filtros de comparação a cada cinco segundos. Ativado por padrão.");
+        STRINGS.put("Records depth writes, missing shadow textures and comparison samplers every five seconds. Enable only to investigate glitches.", "Registra escritas de profundidade, texturas de sombras ausentes e filtros de comparação a cada cinco segundos. Ative apenas para investigar falhas gráficas.");
         STRINGS.put("Capture shadow problem", "Capturar problema das sombras");
         STRINGS.put("Capture the next frame including depth and shadow maps. Return here and save the report afterwards.", "Captura o próximo quadro, incluindo mapas de profundidade e sombras. Volte aqui e salve o relatório depois.");
     }
