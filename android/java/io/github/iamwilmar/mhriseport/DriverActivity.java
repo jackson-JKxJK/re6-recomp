@@ -39,6 +39,7 @@ import static io.github.iamwilmar.mhriseport.SettingsMenu.GOLD;
 import static io.github.iamwilmar.mhriseport.SettingsMenu.GREEN;
 import static io.github.iamwilmar.mhriseport.SettingsMenu.RED;
 import static io.github.iamwilmar.mhriseport.SettingsMenu.ROW;
+import static io.github.iamwilmar.mhriseport.SettingsMenu.PANEL;
 
 // "Driver de GPU": un driver Vulkan propio para una Adreno (Turnip, o una versión de Qualcomm más nueva), en vez del
 // del sistema. Acepta los .zip de siempre de estos drivers (meta.json y la librería .so, como los de AdrenoTools). Cada uno
@@ -50,7 +51,6 @@ public final class DriverActivity extends Activity {
     static final String FROM_GAME = "desde_juego";
     private static final int PICK = 1;
     private static final int PICK_DLL = 2;
-    private static final int PANEL = 0xFF0A121C;
 
     private LinearLayout list;
     private TextView status;
@@ -68,18 +68,19 @@ public final class DriverActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(18), dp(10), dp(10), dp(10));
         TextView title = text(SettingsMenu.localizeEnglish(this, "SETTINGS"), 22, GOLD, true);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        title.setLetterSpacing(0.06f);
         TextView sub = text(SettingsMenu.localizeEnglish(this, "  ◆  GPU driver"), 17, CREAM, false);
         TextView close = text("✕", 22, CREAM, false);
         close.setPadding(dp(14), dp(4), dp(14), dp(4));
-        close.setBackground(plate(ROW, 1, 2));
+        close.setBackground(plate(ROW, 1, 10));
         close.setOnClickListener(v -> finish());
         top.addView(title);
         top.addView(sub, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         top.addView(close);
         root.addView(top);
         root.addView(rule(RED, 2));
-        root.addView(rule(GREEN, 1));
+        root.addView(rule(EDGE, 1));
 
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -141,7 +142,7 @@ public final class DriverActivity extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(14), dp(10), dp(8), dp(10));
-        r.setBackground(plate(on ? 0xFF1A3352 : ROW, on ? 2 : 1, 2));
+        r.setBackground(plate(on ? SettingsMenu.selectedFill() : ROW, on ? 2 : 1, 10));
         TextView mark = text(on ? "✓" : "", 18, GOLD, true);
         mark.setGravity(Gravity.CENTER);
         r.addView(mark, new LinearLayout.LayoutParams(dp(26), ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -206,7 +207,7 @@ public final class DriverActivity extends Activity {
             final boolean on = i == current;
             TextView o = text((on ? "◆  " : "") + options[i], 16, on ? GOLD : CREAM, on);
             o.setPadding(dp(14), dp(12), dp(14), dp(12));
-            o.setBackground(plate(on ? 0xFF1A3352 : ROW, on ? 2 : 1, 2));
+            o.setBackground(plate(on ? SettingsMenu.selectedFill() : ROW, on ? 2 : 1, 10));
             o.setOnClickListener(v -> {
                 d.dismiss();
                 if (k != current) pick.accept(k);
@@ -445,7 +446,7 @@ public final class DriverActivity extends Activity {
     private TextView button(String s, boolean main) {
         TextView b = text(s, 16, main ? SettingsMenu.INK : CREAM, true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(plate(main ? GOLD : 0xFF1A3352, 1, 4));
+        b.setBackground(plate(main ? GOLD : SettingsMenu.selectedFill(), 1, 4));
         return b;
     }
 
