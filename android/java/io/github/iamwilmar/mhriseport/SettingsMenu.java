@@ -334,7 +334,7 @@ final class SettingsMenu {
         int current = ini.graphicsPreset();
         graphicsPresetValue = row("Preset gráfico", labels[current] + "  ▾",
                 "Altera resolução, sombras e filtragem de texturas. Mantém FPS, driver e correções de compatibilidade. Reinicie o jogo para aplicar resolução e filtragem.",
-                x -> dropDown("Preset gráfico", choices, current - 1, k -> {
+                x -> dropDown("Preset gráfico", choices, ini.graphicsPreset() - 1, k -> {
                     ini.applyGraphicsPreset(k + 1);
                     changed();
                     build();

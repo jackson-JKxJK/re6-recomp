@@ -60,6 +60,7 @@ public final class SetupActivity extends Activity {
     private boolean inBrowser;
     private boolean shown, waitingAccess, dataSetupFailed, showInstallation;
     private Re6LauncherArt launcherArt;
+    private boolean homePage;
     private boolean chinese;
     private DumpScanner.Result found;  // the game files of the game folder, once scanned
 
@@ -603,6 +604,7 @@ public final class SetupActivity extends Activity {
         launcherArt=new Re6LauncherArt(this);
         whole.setBackground(launcherArt);
         boolean home="MENU PRINCIPAL".equals(title);
+        homePage=home;
 
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
@@ -611,7 +613,7 @@ public final class SetupActivity extends Activity {
         LinearLayout identity = new LinearLayout(this);
         identity.setGravity(home ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
         identity.setOrientation(LinearLayout.HORIZONTAL);
-        identity.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        identity.setGravity((home ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL) | Gravity.START);
         TextView brand = text("RESIDENT EVIL", home ? 30 : 26, CREAM, false);
         brand.setTypeface(Typeface.SERIF);
         brand.setLetterSpacing(.105f);
@@ -696,8 +698,8 @@ public final class SetupActivity extends Activity {
         b.setMinimumWidth(0);
         b.setStateListAnimator(null);
         b.setBackgroundTintList(null);
-        b.setBackground(Re6LauncherArt.selection(main && showInstallation,true));
-        if (!showInstallation) b.setTextSize(TypedValue.COMPLEX_UNIT_SP,19);
+        b.setBackground(Re6LauncherArt.selection(main && !homePage,true));
+        if (homePage) b.setTextSize(TypedValue.COMPLEX_UNIT_SP,19);
         b.setFocusable(true);
         b.setFocusableInTouchMode(true);
         b.setOnFocusChangeListener((v,focused)->{if(focused)v.playSoundEffect(android.view.SoundEffectConstants.NAVIGATION_DOWN);});
@@ -705,9 +707,9 @@ public final class SetupActivity extends Activity {
         b.setPadding(dp(12), 0, dp(12), 0);
         b.setOnClickListener(v->{v.requestFocus();click.onClick(v);});
         boolean vertical = buttons.getOrientation() == LinearLayout.VERTICAL;
-        if (vertical) b.setGravity(showInstallation ? Gravity.CENTER_VERTICAL | Gravity.LEFT : Gravity.CENTER);
+        if (vertical) b.setGravity(homePage ? Gravity.CENTER : Gravity.CENTER_VERTICAL | Gravity.LEFT);
         LinearLayout.LayoutParams lp = vertical
-                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(showInstallation ? 44 : 42))
+                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(homePage ? 42 : 44))
                 : new LinearLayout.LayoutParams(0, dp(46), main ? 1.4f : 1f);
         lp.setMargins(dp(4), 0, dp(4), 0);
         buttons.addView(b, lp);
