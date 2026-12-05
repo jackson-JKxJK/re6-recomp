@@ -66,6 +66,7 @@ if [ "$LUA_LAB" = 1 ]; then NOTICE_ARGS+=("$BUILD/_deps"); fi
 python3 "$ROOT/tools/apk_notices.py" "$STAGE/assets/licenses" ${NOTICE_ARGS[@]+"${NOTICE_ARGS[@]}"}
 # How the app knows it has the Lua runtime (GameActivity.luaBuild)
 if [ "$LUA_LAB" = 1 ]; then echo 1 > "$STAGE/assets/lua_build"; fi
+cp "$ROOT/android/assets/re6_logo.webp" "$ROOT/android/assets/re6_city.webp" "$STAGE/assets/"
 "$BT/aapt2" compile --dir "$ROOT/android/res" -o "$STAGE/res.zip"
 MANIFEST="$ROOT/android/AndroidManifest.xml" RENAME=()
 if [ -n "$PACKAGE" ]; then

@@ -419,18 +419,9 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
         return gpu ? WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED : 0;
     }
 
-    // GPU boost (Performance): on while the game is in front, if the switch is on and the GPU is an Adreno
-    private void applyTurbo(boolean front) {
-        File folder = front ? SettingsMenu.gameFolder(this) : null;
-        applyTurbo(front, folder, folder == null ? null : new Ini(folder));
-    }
-
-    private void applyTurbo(boolean front, File folder, Ini ini) {
-        boolean on = front && folder != null && ini != null && ini.on("adreno_turbo") && GpuInfo.read(folder).adreno();
-        try {
-            nativeTurbo(on);
-        } catch (UnsatisfiedLinkError ignored) {
-        }
+    // Retired forced GPU clocks. Leave frequency selection to Android/the driver.
+    private void disableTurbo() {
+        try { nativeTurbo(false); } catch (UnsatisfiedLinkError ignored) { }
     }
 
     @Override
@@ -443,7 +434,7 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
         if (modUi != null) modUi.onResume();
         if (motion != null) motion.start();
         startRumble();
-        applyTurbo(true);
+        disableTurbo();
         writeRefreshMax();
         holdLanLock(true);
     }
@@ -522,7 +513,7 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
         if (modUi != null) modUi.onPause();
         if (motion != null) motion.stop();
         stopRumble();
-        applyTurbo(false);
+        disableTurbo();
         if (pad != null) pad.releaseAll();  // (un dedo que se queda en un botón al irse la app no lo deja pulsado)
         if (controls != null) controls.saveNow();  // (the app may not come back: swiped away from recents, killed for memory)
         resumed = false;
@@ -644,7 +635,7 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
         pad.invalidate();
         showCapture(ini);
         pad.setModsAvailable(luaScripts(folder, ini));
-        applyTurbo(true, folder, ini);
+
     }
 
     void startEditing() {

@@ -1,6 +1,10 @@
 package io.github.iamwilmar.mhriseport;
 
 import android.content.Context;
+import android.animation.ValueAnimator;
+import android.os.SystemClock;
+import java.io.InputStream;
+import java.io.IOException;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.view.View;
@@ -14,10 +18,55 @@ final class Re6LauncherArt extends Drawable {
     private final Path fibres = new Path();
     private Shader base, blue, violet, vignette;
     private float unit;
+    private final Bitmap city;
+    private final RectF cityRect = new RectF();
+    private Shader fog;
+    private final float[] px = new float[44], py = new float[44], speed = new float[44];
+    private boolean running;
+    private View root, emblem, primary;
+    private long start;
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (!running || getCallback() == null) return;
+            invalidateSelf();
+            if (root != null) { View focus = root.findFocus(); if (focus != null) focus.invalidate(); }
+            if (primary != null) primary.invalidate();
+            if (emblem != null) emblem.setAlpha(.92f + .08f * (float)Math.sin(seconds() * 1.8f));
+            scheduleSelf(this, SystemClock.uptimeMillis() + 34);
+        }
+    };
+    Re6LauncherArt() { city = null; }
+    Re6LauncherArt(Context context) {
+        city = load(context, "re6_city.webp");
+        Random random = new Random(2012);
+        for (int j=0;j<px.length;j++) { px[j]=random.nextFloat(); py[j]=random.nextFloat(); speed[j]=.04f+random.nextFloat()*.12f; }
+    }
+    private static Bitmap load(Context c, String name) {
+        try (InputStream in = c.getAssets().open(name)) { return BitmapFactory.decodeStream(in); }
+        catch (IOException ex) { return null; }
+    }
+    void bind(View root, View emblem) { this.root=root; this.emblem=emblem; }
+    void highlight(View primary) { this.primary=primary; }
+    void setRunning(boolean active) {
+        active = active && city != null && ValueAnimator.areAnimatorsEnabled();
+        if (running == active) return;
+        running=active; unscheduleSelf(tick);
+        if (active) { start=SystemClock.uptimeMillis(); scheduleSelf(tick,start+34); }
+        else if (emblem != null) emblem.setAlpha(1f);
+        invalidateSelf();
+    }
+    private float seconds() { return running ? (SystemClock.uptimeMillis()-start)%180000L/1000f : 0f; }
+
     @Override protected void onBoundsChange(Rect b) {
         float w=b.width(), h=b.height();
         if(w<=0||h<=0)return;
         unit=h/5.2f;
+        if (city != null) {
+            float scale=Math.max(w/city.getWidth(),h/city.getHeight());
+            float bw=city.getWidth()*scale,bh=city.getHeight()*scale;
+            cityRect.set((w-bw)/2,(h-bh)/2,(w+bw)/2,(h+bh)/2);
+            fog=new RadialGradient(0,0,1,new int[]{0x706365C8,0x28363E87,0},new float[]{0,.48f,1},Shader.TileMode.CLAMP);
+        }
         base=new LinearGradient(0,0,w,h,new int[]{0xFF03040A,0xFF10152D,0xFF060712},null,Shader.TileMode.CLAMP);
         blue=new RadialGradient(w*.68f,h*.48f,w*.56f,new int[]{0x884252A4,0x00202D70},null,Shader.TileMode.CLAMP);
         violet=new RadialGradient(w*.88f,h*.12f,w*.32f,new int[]{0x665C397F,0x002F1A58},null,Shader.TileMode.CLAMP);
@@ -48,6 +97,7 @@ final class Re6LauncherArt extends Drawable {
     @Override public void draw(Canvas c){
         Rect b=getBounds();if(base==null||b.isEmpty())return;
         c.save();c.translate(b.left,b.top);float w=b.width(),h=b.height();
+        if(city!=null){drawCity(c,w,h);c.restore();return;}
         wash(c,base,w,h);wash(c,blue,w,h);wash(c,violet,w,h);
         for(int i=0;i<cells.length;i++){
             if(cells[i]==null)continue;
@@ -58,18 +108,43 @@ final class Re6LauncherArt extends Drawable {
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1,unit*.01f));p.setColor(0x285C6CBE);c.drawPath(fibres,p);
         wash(c,vignette,w,h);c.restore();
     }
-    static Drawable selection(boolean primary){
+    private void drawCity(Canvas c,float w,float h) {
+        float t=seconds();
+        p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);p.setFilterBitmap(true);
+        c.drawBitmap(city,null,cityRect,p);
+        p.setColor(0x72040719);c.drawRect(0,0,w,h,p);
+        wash(c,blue,w,h);wash(c,violet,w,h);
+        // Soft, slowly drifting fog. Reuse the gradient and paths; no allocations per frame.
+        p.setShader(fog);p.setColor(0xFFFFFFFF);p.setAlpha(115);
+        for(int j=0;j<3;j++) {
+            float x=w*(.18f+j*.32f+.14f*(float)Math.sin(t*.22f+j*2));
+            c.save();c.translate(x,h*(.76f+j*.06f));c.scale(w*.55f,h*.36f);c.drawCircle(0,0,1,p);c.restore();
+        }
+        p.setShader(null);p.setAlpha(255);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,h/850f));
+        p.setColor(0x305A71B5);c.drawPath(fibres,p);
+        // Rain and airborne blue motes, limited to 44 primitives.
+        for(int j=0;j<px.length;j++) {
+            float y=((py[j]+t*speed[j])%1f)*h;
+            float x=((px[j]+t*.009f)%1f)*w;
+            if(j<28){p.setColor(0x366D8FC7);c.drawLine(x,y,x-h*.012f,y+h*.046f,p);}
+            else {p.setStyle(Paint.Style.FILL);p.setColor(0x998C9FFF);c.drawCircle(x,h-y,Math.max(1f,h*.0024f),p);p.setStyle(Paint.Style.STROKE);}
+        }
+        wash(c,vignette,w,h);
+    }
+    static Drawable selection(boolean primary){return selection(primary,false);}
+    static Drawable selection(boolean primary,boolean animated){
         StateListDrawable s=new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_pressed},new Flare(true));
-        s.addState(new int[]{android.R.attr.state_focused},new Flare(true));
-        s.addState(new int[0],primary?new Flare(false):new ColorDrawable(0));
+        s.addState(new int[]{android.R.attr.state_pressed},new Flare(true,animated));
+        s.addState(new int[]{android.R.attr.state_focused},new Flare(true,animated));
+        s.addState(new int[0],primary?new Flare(false,animated):new ColorDrawable(0));
         return s;
     }
     private static final class Flare extends Drawable{
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final boolean active;
+        private final boolean active, animated;
         private Shader halo,line;
-        Flare(boolean a){active=a;}
+        Flare(boolean a,boolean animated){active=a;this.animated=animated;}
         @Override protected void onBoundsChange(Rect b){
             if(b.isEmpty())return;
             halo=new LinearGradient(0,b.top,0,b.bottom,new int[]{0,active?0xA44550BE:0x60333A92,active?0x704056A8:0x404A4D83,0},new float[]{0,.46f,.65f,1},Shader.TileMode.CLAMP);
@@ -78,6 +153,12 @@ final class Re6LauncherArt extends Drawable {
         @Override public void draw(Canvas c){
             if(halo==null)return;Rect b=getBounds();p.setShader(halo);c.drawRect(b,p);
             p.setShader(line);p.setAlpha(active?255:155);float y=b.exactCenterY();c.drawRect(b.left,y-1,b.right,y+1,p);p.setShader(null);p.setAlpha(255);
+            if(animated && active && ValueAnimator.areAnimatorsEnabled()) {
+                float phase=(SystemClock.uptimeMillis()%2400L)/2400f;
+                float x=b.left+b.width()*phase;
+                p.setColor(0x60879CFF);c.drawRect(Math.max(b.left,x-22),y-3,Math.min(b.right,x+22),y+3,p);
+                p.setColor(0xFFE1E9FF);c.drawCircle(x,y,2.4f,p);
+            }
         }
         @Override public void setAlpha(int a){p.setAlpha(a);invalidateSelf();}
         @Override public void setColorFilter(ColorFilter f){p.setColorFilter(f);invalidateSelf();}
@@ -88,9 +169,12 @@ final class Re6LauncherArt extends Drawable {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path outline=new Path(),threads=new Path();
         private Shader shade;
-        Emblem(Context c){super(c);setContentDescription("6");}
+        private final Bitmap official;
+        private final RectF dest = new RectF();
+        Emblem(Context c){super(c);official=load(c,"re6_logo.webp");setContentDescription("Resident Evil 6");}
         @Override protected void onSizeChanged(int w,int h,int ow,int oh){
             super.onSizeChanged(w,h,ow,oh);if(w<=0||h<=0)return;
+            if(official!=null){float scale=Math.min((float)w/official.getWidth(),(float)h/official.getHeight());float bw=official.getWidth()*scale,bh=official.getHeight()*scale;dest.set((w-bw)/2,(h-bh)/2,(w+bw)/2,(h+bh)/2);return;}
             p.setTypeface(Typeface.create("serif",Typeface.ITALIC));p.setTextSize(h*.95f);outline.reset();
             p.getTextPath("6",0,1,(w-p.measureText("6"))/2,h*.83f,outline);
             shade=new LinearGradient(0,0,w,h,new int[]{0xFFF4ECF9,0xFF6671C1,0xFFC4A8DD,0xFFE4E7FF},null,Shader.TileMode.CLAMP);
@@ -98,7 +182,9 @@ final class Re6LauncherArt extends Drawable {
             for(int i=0;i<56;i++){float x=r.nextFloat()*w,y=r.nextFloat()*h;threads.moveTo(x,y);threads.lineTo(x+(r.nextFloat()-.5f)*w*.5f,y+(r.nextFloat()-.5f)*h*.45f);}
         }
         @Override protected void onDraw(Canvas c){
-            super.onDraw(c);if(shade==null)return;
+            super.onDraw(c);
+            if(official!=null){p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);p.setFilterBitmap(true);c.drawBitmap(official,null,dest,p);return;}
+            if(shade==null)return;
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0x604C64D4);c.drawPath(outline,p);
             p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);p.setShader(shade);c.drawPath(outline,p);p.setShader(null);
             c.save();c.clipPath(outline);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.8f);p.setColor(0xAEE6D8F8);c.drawPath(threads,p);c.restore();

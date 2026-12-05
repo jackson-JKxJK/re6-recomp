@@ -252,7 +252,7 @@ final class SettingsMenu {
                 pageRow(tr("GPU driver", "GPU 驱动"), tr("Which Vulkan driver the game uses.", "游戏使用的 Vulkan 驱动。"), this::buildDriver);
                 buildGraphics();
                 header(tr("More", "更多"));
-                pageRow(tr("Performance", "性能"), tr("GPU work, frame pacing and reversible compatibility options.", "GPU 负载、帧时间与可逆兼容选项。"), () -> { buildLowEnd(); buildPerformance(); });
+                pageRow(tr("Performance", "性能"), "Modo leve, CPU, memória e shaders.", () -> { buildLowEnd(); buildPerformance(); });
                 pageRow(tr("Advanced graphics", "高级图形"), tr("Driver workarounds, geometry and shader diagnostics.", "驱动兼容、几何与着色器诊断。"), this::buildGraphicsAdvanced);
                 pageRow(tr("Frame generation", "帧生成"), tr("Frames made between the game's.", "在游戏帧之间插入生成的帧。"), this::buildFrameGen);
                 pageRow(tr("Filters", "滤镜"), tr("The VHS and PS1 looks and the colour filter.", "录像带滤镜、PS1 风格滤镜与色彩滤镜。"), this::buildFilters);
@@ -273,7 +273,8 @@ final class SettingsMenu {
             case 3: buildMultiplayer(); break;
             case 4: buildMods(); break;
             case 5:
-                pageRow(tr("Debug", "调试"), tr("Logs, bug reports and workarounds.", "日志、问题报告与兼容选项。"), this::buildDebug);
+                pageRow("Diagnóstico", "Relatórios de erros e registros técnicos.", this::buildDebug);
+                pageRow("Testes avançados", "Ajustes experimentais de compatibilidade e sincronização.", this::buildExperimentalPerformance);
                 buildMenuSettings();
                 break;
             default: buildCredits(); break;
@@ -283,7 +284,7 @@ final class SettingsMenu {
     private void buildMenuSettings() {
         header(tr("Menu", "菜单"));
         String themeTitle = tr("Menu colours", "菜单配色");
-        String[] themes = {tr("RE6 · Crimson", "RE6 · 深红"), tr("Graphite", "石墨"), tr("Teal", "青色")};
+        String[] themes = {"RE6 · Índigo", tr("Graphite", "石墨"), tr("Teal", "青色")};
         final int currentTheme = theme(activity);
         row(themeTitle, themes[currentTheme] + "  ▾", tr("The colours of this menu.", "本菜单的配色。"),
                 step -> dropDown(themeTitle, themes, currentTheme, i -> {
@@ -735,6 +736,44 @@ final class SettingsMenu {
 
     private void buildPerformance() {
         header(tr("GPU work", "GPU 负载"));
+        flag(tr("Fast textures", "快速纹理"),
+                tr("For speed over accuracy: each draw's textures are looked up by where the game keeps them ("
+                        + "not what they are now), and textures the CPU rewrites are checked every other frame. Less CPU time "
+                        + "in busy places, but old glitches can come back: blood as big patches, magnified particles, a texture "
+                        + "a frame late. Applies at once.", "以准确性换取速度：按游戏存放纹理的位置查找每次绘制的纹理，CPU 改写的纹理隔帧检查。人多的场景 CPU 负担更低，但旧问题可能重现：血迹变成大块、粒子被放大、纹理晚一帧更新。立即生效。"),
+                "fast_textures", false);
+        exclusive(tr("Pipeline worker threads", "管线编译线程数"),
+                tr("Threads available to build GPU pipelines. More can finish shader warm-up sooner. "
+                        + "A draw waits if its pipeline is still being built. Takes effect on the next start.", "可用于编译 GPU 管线的线程数。增加线程可加快预热；绘制仍会等待正在构建的管线。下次启动生效。"),
+                new String[] {tr("2 (default)", "2（默认）"), "1", "3", "4"},
+                new String[] {null, "pipeline_threads_1", "pipeline_threads_3", "pipeline_threads_4"});
+        header("CPU");
+        flag(tr("Performance hints", "性能提示"),
+                tr("Tells Android how long each frame should take and how much work it took, so it raises the clocks in "
+                        + "time instead of letting them drop on every wait (Android 13 or newer). Usually a steadier pace.", "向 Android 13 及以上报告每帧的目标和实际耗时，帮助系统及时调频，使帧间隔更稳定。"),
+                "no_adpf", true);
+        flag(tr("Game threads on the fast cores", "将游戏线程绑定至大核"),
+                tr("The three threads that build each frame go on the fast cores (if the phone has at least three). Off: "
+                        + "Android places them.", "设备至少有三个高性能核心时，将三个主要帧处理线程绑定至大核。关闭后由 Android 调度。"),
+                "no_affinity", true);
+        header(tr("Memory and shaders", "内存与着色器"));
+        flag(tr("Low memory", "低内存模式"),
+                tr("Smaller caches, as on a phone with less than 5 GB (it's already like that there). Takes effect on the "
+                        + "next start.", "减小缓存。内存不足 5 GB 的设备默认启用。下次启动生效。"),
+                "low_memory", false);
+        flag(tr("Shader warm-up", "着色器预热"),
+                tr("At start it builds the pipelines seen in earlier runs, so they don't drop frames when they appear. "
+                        + "Takes effect on the next start.", "启动时编译之前用过的管线，减少它们再次出现时的卡顿。下次启动生效。"),
+                "no_warmup", true);
+        flag(tr("Async shaders", "异步着色器"),
+                tr("A shader the game hasn't used before is translated in the background, and what needs it shows a moment "
+                        + "late the first time. Off: the game stops until it's translated (a short freeze).", "后台翻译首次出现的着色器，对应物体可能稍晚显示。关闭后游戏会等待翻译完成。"),
+                "no_async_shaders", true);
+    }
+
+    private void buildExperimentalPerformance() {
+        header("Testes de compatibilidade");
+        note("Use apenas para investigar defeitos gráficos. As opções podem diminuir o desempenho; não altere se o jogo estiver funcionando.");
         flag(tr("Stable rendering (Adreno 840)", "稳定渲染（Adreno 840）"),
                 tr("Preserve render targets and full barriers; wait for shaders and pipelines. May reduce FPS. Restart to compare.", "保留渲染目标及完整屏障，等待着色器和管线。可能降低帧率，重启后比较。"),
                 "a840_safe_render", false);
@@ -761,17 +800,6 @@ final class SettingsMenu {
                         + "less heat). Off by default: if graphics glitch with it on, turn it off. Applies at once.",
                         "游戏中许多 GPU 屏障只要求先画完像素。开启后这些屏障只等待像素部分，而不是整个 GPU（等待更少，发热略低）。默认关闭，若开启后画面异常可关闭。立即生效。"),
                 "barrier_bits", false);
-        flag(tr("Fast textures", "快速纹理"),
-                tr("For speed over accuracy: each draw's textures are looked up by where the game keeps them ("
-                        + "not what they are now), and textures the CPU rewrites are checked every other frame. Less CPU time "
-                        + "in busy places, but old glitches can come back: blood as big patches, magnified particles, a texture "
-                        + "a frame late. Applies at once.", "以准确性换取速度：按游戏存放纹理的位置查找每次绘制的纹理，CPU 改写的纹理隔帧检查。人多的场景 CPU 负担更低，但旧问题可能重现：血迹变成大块、粒子被放大、纹理晚一帧更新。立即生效。"),
-                "fast_textures", false);
-        exclusive(tr("Pipeline worker threads", "管线编译线程数"),
-                tr("Threads available to build GPU pipelines. More can finish shader warm-up sooner. "
-                        + "A draw waits if its pipeline is still being built. Takes effect on the next start.", "可用于编译 GPU 管线的线程数。增加线程可加快预热；绘制仍会等待正在构建的管线。下次启动生效。"),
-                new String[] {tr("2 (default)", "2（默认）"), "1", "3", "4"},
-                new String[] {null, "pipeline_threads_1", "pipeline_threads_3", "pipeline_threads_4"});
         flag(tr("Asynchronous presentation", "异步呈现"),
                 tr("Puts each finished frame on screen from a thread of its own (like Eden's setting), so the renderer starts "
                         + "the next frame instead of waiting for the screen. Can give a few fps back on a busy phone. Off by "
@@ -783,36 +811,6 @@ final class SettingsMenu {
                         + "loading an area or new enemies stutters less (like Eden's option). Off by default until it's been "
                         + "tried on more phones. Applies at once.", "使用 GPU 将 Switch 的分块纹理重排为行布局，CPU 只需复制原始数据，可减轻载入区域或新敌人时的卡顿。默认关闭，立即生效。"),
                 "gpu_unswizzle", false);
-        if (gpu.adreno()) {
-            header("GPU");
-            flag(tr("GPU boost (Adreno)", "GPU 加速（Adreno）"),
-                    tr("Keeps the Adreno at its top clock while the game is open (libadrenotools' turbo, no root needed), "
-                            + "so it doesn't slow down between frames. Hotter and more battery; the phone still throttles "
-                            + "when it gets too hot. Turned off when you leave the game. Applies at once.", "通过 libadrenotools 在前台保持较高 GPU 频率，无需 root。会增加功耗与发热，过热时仍可能降频。离开游戏时关闭。立即生效。"),
-                    "adreno_turbo", false);
-        }
-        header("CPU");
-        flag(tr("Performance hints", "性能提示"),
-                tr("Tells Android how long each frame should take and how much work it took, so it raises the clocks in "
-                        + "time instead of letting them drop on every wait (Android 13 or newer). Usually a steadier pace.", "向 Android 13 及以上报告每帧的目标和实际耗时，帮助系统及时调频，使帧间隔更稳定。"),
-                "no_adpf", true);
-        flag(tr("Game threads on the fast cores", "将游戏线程绑定至大核"),
-                tr("The three threads that build each frame go on the fast cores (if the phone has at least three). Off: "
-                        + "Android places them.", "设备至少有三个高性能核心时，将三个主要帧处理线程绑定至大核。关闭后由 Android 调度。"),
-                "no_affinity", true);
-        header(tr("Memory and shaders", "内存与着色器"));
-        flag(tr("Low memory", "低内存模式"),
-                tr("Smaller caches, as on a phone with less than 5 GB (it's already like that there). Takes effect on the "
-                        + "next start.", "减小缓存。内存不足 5 GB 的设备默认启用。下次启动生效。"),
-                "low_memory", false);
-        flag(tr("Shader warm-up", "着色器预热"),
-                tr("At start it builds the pipelines seen in earlier runs, so they don't drop frames when they appear. "
-                        + "Takes effect on the next start.", "启动时编译之前用过的管线，减少它们再次出现时的卡顿。下次启动生效。"),
-                "no_warmup", true);
-        flag(tr("Async shaders", "异步着色器"),
-                tr("A shader the game hasn't used before is translated in the background, and what needs it shows a moment "
-                        + "late the first time. Off: the game stops until it's translated (a short freeze).", "后台翻译首次出现的着色器，对应物体可能稍晚显示。关闭后游戏会等待翻译完成。"),
-                "no_async_shaders", true);
         flag(tr("Pipelines on one thread", "单线程管线编译"),
                 tr("No background threads or warm-up: more stutter, but some drivers crash building several at once "
                         + "(PowerVR is like that by itself). Takes effect on the next start.", "关闭后台编译及预热，可能增加卡顿，适用于并行编译会崩溃的驱动。PowerVR 默认启用。下次启动生效。"),

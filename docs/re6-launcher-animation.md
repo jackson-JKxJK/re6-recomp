@@ -1,0 +1,5 @@
+# Launcher RE6: referências fornecidas pelo usuário
+
+Logo recortado do PNG enviado (90 × 160, WebP com transparência). Fundo da cidade baseado na arte enviada (320 × 180, suavizado para a atmosfera). Ambos os arquivos são pequenos e incorporados ao APK. A animação real desenha neblina, chuva, partículas e seleção sobre os controles nativos; o GIF conceitual não é usado como interface. O fundo estático celular permanece na engrenagem durante o jogo. O timer do launcher roda a cada 34 ms, para quando a atividade pausa e respeita a configuração de animações do Android. A tela de instalação continua acessível por Configurações.
+
+O turbo Adreno foi retirado do menu e forçado a desligado no Java; a configuração antiga é removida ao iniciar pelo launcher. Os testes de GPU e sincronização foram movidos para Sistema > Testes avançados. Mantidas as correções de compatibilidade existentes; não se altera driver, resolução, saves ou arquivos do jogo. Efeitos sonoros: navegação padrão Android, não áudio extraído do jogo.

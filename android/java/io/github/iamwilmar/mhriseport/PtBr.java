@@ -140,7 +140,6 @@ final class PtBr {
         STRINGS.put("2 (default)", "2 (padrão)");
         STRINGS.put("Asynchronous presentation", "Apresentação assíncrona");
         STRINGS.put("GPU texture unswizzle", "Reorganizar texturas pela GPU");
-        STRINGS.put("GPU boost (Adreno)", "Aceleração da GPU (Adreno)");
         STRINGS.put("Performance hints", "Dicas de desempenho (ADPF)");
         STRINGS.put("Game threads on the fast cores", "Threads do jogo nos núcleos rápidos");
         STRINGS.put("Memory and shaders", "Memória e shaders");
@@ -498,7 +497,7 @@ final class PtBr {
         STRINGS.put("Recheck vertex and index data on each draw instead of trusting earlier checks. May reduce FPS. Restart required.", "Reconfere vértices e índices a cada desenho, sem confiar em verificações anteriores. Pode reduzir os FPS. Requer reiniciar.");
     }
     static {
-        STRINGS.put("RE6 · Crimson", "RE6 · Carmesim");
+        STRINGS.put("RE6 · Indigo", "RE6 · Índigo");
         STRINGS.put("Advanced graphics", "Gráficos avançados");
         STRINGS.put("Driver workarounds, geometry and shader diagnostics.", "Compatibilidade do driver, geometria e diagnóstico de shaders.");
         STRINGS.put("Shadow filtering", "Filtragem de sombras");

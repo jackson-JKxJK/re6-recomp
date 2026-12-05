@@ -222,6 +222,14 @@ final class Ini {
         save();
     }
 
+    void disableRemovedBoost() {
+        if(folder==null)return;
+        load();
+        if(values.containsKey("adreno_turbo") || new File(folder,"adreno_turbo").exists()) {
+            updateValue("adreno_turbo",null);save();
+        }
+    }
+
     void setOn(String name, boolean on) {
         set(name, on ? "1" : null);
     }

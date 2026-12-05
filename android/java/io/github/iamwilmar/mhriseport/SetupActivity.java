@@ -58,7 +58,8 @@ public final class SetupActivity extends Activity {
     private File browsing;      // the browser's folder; null: the list of storages
     private boolean forData;    // what the browser is choosing
     private boolean inBrowser;
-    private boolean shown, waitingAccess, dataSetupFailed;
+    private boolean shown, waitingAccess, dataSetupFailed, showInstallation;
+    private Re6LauncherArt launcherArt;
     private boolean chinese;
     private DumpScanner.Result found;  // the game files of the game folder, once scanned
 
@@ -75,6 +76,7 @@ public final class SetupActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if(launcherArt!=null)launcherArt.setRunning(true);
         if (!Environment.isExternalStorageManager()) {
             showPermission();
             shown = false;
@@ -102,11 +104,17 @@ public final class SetupActivity extends Activity {
         waitingAccess = false;
     }
 
+    @Override protected void onPause(){
+        if(launcherArt!=null)launcherArt.setRunning(false);
+        super.onPause();
+    }
+
     @Override
     @SuppressWarnings("deprecation")  // still delivered with targetSdk 33; a controller sends BACK with B
     public void onBackPressed() {
         if (inBrowser && browsing != null) showBrowser(parentOf(browsing), forData);
         else if (inBrowser && found != null && found.ready()) showResult();
+        else if(showInstallation && found!=null && found.ready()){showInstallation=false;showResult();}
         else super.onBackPressed();
     }
 
@@ -382,7 +390,9 @@ public final class SetupActivity extends Activity {
         File game = gameFolder(), data = saved(DATA_FILE);
         boolean dataOk = data != null && data.isDirectory();
         boolean ready = r.ready() && dataOk && !dataSetupFailed;
-        page("MENU PRINCIPAL", ready ? "Selecione uma opção." : "Verifique os arquivos do jogo.",
+        if(ready && !showInstallation && message==null){showHome();return;}
+        showInstallation=ready;
+        page("CONFIGURAÇÕES", ready ? "Arquivos, armazenamento e driver." : "Verifique os arquivos do jogo.",
                 () -> showResult(message, color));
         LinearLayout cols = columns();
         buttons.setVisibility(View.GONE);
@@ -432,9 +442,30 @@ public final class SetupActivity extends Activity {
                 v -> showBrowser(game != null && game.isDirectory() ? game : null, false));
         if (first == null) first = changeGame;
         action("DRIVER GRÁFICO", false, v -> startActivity(new Intent(this, DriverActivity.class)));
-        action("SAIR", false, v -> finish());
+        action(ready ? "VOLTAR" : "SAIR", false, v -> {if(ready){showInstallation=false;showResult();}else finish();});
         if (message != null) say(message.get(), color);
         first.requestFocus();
+    }
+
+    private void showHome(){
+        page("MENU PRINCIPAL", "", this::showHome);
+        buttons.setVisibility(View.GONE);
+        buttons=new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.VERTICAL);
+        buttons.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(Math.min(dp(360),getResources().getDisplayMetrics().widthPixels-dp(56)),LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity=Gravity.CENTER_HORIZONTAL;
+        body.addView(buttons,lp);
+        Button play=action("JOGAR",true,v->startGame());
+        action("CONFIGURAÇÕES",false,v->{showInstallation=true;showResult();});
+        action("DRIVER GRÁFICO",false,v->startActivity(new Intent(this,DriverActivity.class)));
+        action("SAIR",false,v->finish());
+        selectedDriverLine=line(driverSummary(),DIM);
+        selectedDriverLine.setGravity(Gravity.CENTER);
+        selectedDriverLine.setTextSize(11);
+        body.addView(selectedDriverLine);
+        play.requestFocus();
+        if(launcherArt!=null)launcherArt.highlight(play);
     }
 
     private String driverSummary() {
@@ -459,6 +490,7 @@ public final class SetupActivity extends Activity {
                 prefs.edit().putBoolean(migration, true).apply();
             }
             Ini launchIni = new Ini(data);
+            launchIni.disableRemovedBoost();
             launchIni.applyOptDisplayDefaults();
             launchIni.applyTextureStability(false, false);
             launchIni.applyRe6TextureDefault();
@@ -540,33 +572,44 @@ public final class SetupActivity extends Activity {
         int pad = dp(14);
         LinearLayout whole = new LinearLayout(this);
         whole.setOrientation(LinearLayout.VERTICAL);
-        whole.setBackground(new Re6LauncherArt());
+        if(launcherArt!=null)launcherArt.setRunning(false);
+        launcherArt=new Re6LauncherArt(this);
+        whole.setBackground(launcherArt);
+        boolean home="MENU PRINCIPAL".equals(title);
 
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setPadding(pad * 2, dp(5), pad * 2, dp(2));
         LinearLayout identity = new LinearLayout(this);
-        identity.setGravity(Gravity.CENTER_VERTICAL);
+        identity.setGravity(home ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
+        if(home)identity.setOrientation(LinearLayout.VERTICAL);
         TextView brand = text("RESIDENT EVIL", 26, CREAM, false);
         brand.setTypeface(Typeface.SERIF);
         brand.setLetterSpacing(.105f);
         brand.setIncludeFontPadding(false);
         brand.setShadowLayer(dp(6), 0, 0, 0xFF5369E0);
-        identity.addView(brand);
         View six = new Re6LauncherArt.Emblem(this);
-        LinearLayout.LayoutParams sixSize = new LinearLayout.LayoutParams(dp(44), dp(51));
-        sixSize.leftMargin = dp(8);
-        identity.addView(six, sixSize);
-        identity.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        identity.addView(text("RECOMP  •  " + Game.VERSION, 11, DIM, false));
+        if(home){
+            int height=getResources().getDisplayMetrics().heightPixels;
+            int logoHeight=Math.min(dp(106),Math.max(dp(60),height/4));
+            identity.addView(six,new LinearLayout.LayoutParams(logoHeight*3/5,logoHeight));
+            identity.addView(brand);
+        }else{
+            identity.addView(brand);
+            LinearLayout.LayoutParams sixSize=new LinearLayout.LayoutParams(dp(44),dp(51));
+            sixSize.leftMargin=dp(8);identity.addView(six,sixSize);
+            identity.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+            identity.addView(text("RECOMP  •  " + Game.VERSION,11,DIM,false));
+        }
+        launcherArt.bind(whole,six);
         top.addView(identity);
         top.addView(divider(EDGE));
         TextView t = text(title.toUpperCase(java.util.Locale.ROOT), 15, GOLD, false);
         t.setLetterSpacing(.13f);
-        top.addView(t);
+        if(!home)top.addView(t);
         TextView i = text(intro, 12, DIM, false);
         i.setPadding(0, dp(2), 0, 0);
-        top.addView(i);
+        if(!home)top.addView(i);
         whole.addView(top);
 
         ScrollView scroll = new ScrollView(this);
@@ -595,6 +638,8 @@ public final class SetupActivity extends Activity {
             return insets;
         });
         setContentView(whole);
+        launcherArt.setRunning(true);
+        if(android.animation.ValueAnimator.areAnimatorsEnabled()){whole.setAlpha(.25f);whole.animate().alpha(1f).setDuration(220).start();}
     }
 
     private void say(String s, int color) {
@@ -616,14 +661,15 @@ public final class SetupActivity extends Activity {
         b.setMinimumWidth(0);
         b.setStateListAnimator(null);
         b.setBackgroundTintList(null);
-        b.setBackground(Re6LauncherArt.selection(main));
+        b.setBackground(Re6LauncherArt.selection(main,true));
+        b.setOnFocusChangeListener((v,focused)->{if(focused)v.playSoundEffect(android.view.SoundEffectConstants.NAVIGATION_DOWN);});
         b.setShadowLayer(dp(3), 0, 0, 0xFF5369E0);
         b.setPadding(dp(12), 0, dp(12), 0);
         b.setOnClickListener(click);
         boolean vertical = buttons.getOrientation() == LinearLayout.VERTICAL;
-        if (vertical) b.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        if (vertical) b.setGravity(showInstallation ? Gravity.CENTER_VERTICAL | Gravity.LEFT : Gravity.CENTER);
         LinearLayout.LayoutParams lp = vertical
-                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
+                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(showInstallation ? 44 : 38))
                 : new LinearLayout.LayoutParams(0, dp(46), main ? 1.4f : 1f);
         lp.setMargins(dp(4), 0, dp(4), 0);
         buttons.addView(b, lp);

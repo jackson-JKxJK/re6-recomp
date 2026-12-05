@@ -63,7 +63,7 @@ public final class DriverActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         boolean launcher = !getIntent().getBooleanExtra(FROM_GAME, false);
-        if (launcher) root.setBackground(new Re6LauncherArt());
+        if (launcher) root.setBackground(new Re6LauncherArt(this));
         else root.setBackgroundColor(PANEL);
 
         LinearLayout top = new LinearLayout(this);
