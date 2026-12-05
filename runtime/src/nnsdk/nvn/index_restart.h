@@ -8,20 +8,34 @@
 namespace nvn {
 // Vulkan uses the maximum value of the bound index type as the restart token,
 // but only when primitive restart is enabled for that topology.
-inline void guest_index_bounds(const uint8_t* bytes, size_t size, int type,
-                               bool restart, uint32_t* lo, uint32_t* hi) {
-    const size_t width = type == 0 ? 1 : type == 1 ? 2 : 4;
-    const uint32_t marker = type == 0 ? 0xffu : type == 1 ? 0xffffu : 0xffffffffu;
+// Dispatch once per buffer, not once per index. Constant-size loads and
+// restart handling allow the optimizer to vectorize the common list scan.
+template<class T, bool Restart>
+inline void index_bounds_typed(const uint8_t* bytes, size_t size, uint32_t* lo, uint32_t* hi) {
+    constexpr uint32_t marker = static_cast<T>(~T{0});
     uint32_t min = ~0u, max = 0;
-    for (size_t i = 0; i + width <= size; i += width) {
-        uint32_t value = 0;
-        std::memcpy(&value, bytes + i, width);
-        if (restart && value == marker) continue;
-        min = std::min(min, value);
-        max = std::max(max, value);
+    for (size_t i = 0; i + sizeof(T) <= size; i += sizeof(T)) {
+        T value;
+        std::memcpy(&value, bytes + i, sizeof(T));
+        if constexpr (Restart) { if (value == marker) continue; }
+        min = std::min(min, uint32_t(value));
+        max = std::max(max, uint32_t(value));
     }
     *lo = min;
     *hi = max;
+}
+inline void guest_index_bounds(const uint8_t* bytes, size_t size, int type,
+                               bool restart, uint32_t* lo, uint32_t* hi) {
+    if (type == 0) {
+        if (restart) index_bounds_typed<uint8_t, true>(bytes, size, lo, hi);
+        else index_bounds_typed<uint8_t, false>(bytes, size, lo, hi);
+    } else if (type == 1) {
+        if (restart) index_bounds_typed<uint16_t, true>(bytes, size, lo, hi);
+        else index_bounds_typed<uint16_t, false>(bytes, size, lo, hi);
+    } else {
+        if (restart) index_bounds_typed<uint32_t, true>(bytes, size, lo, hi);
+        else index_bounds_typed<uint32_t, false>(bytes, size, lo, hi);
+    }
 }
 inline void expand_index8(const uint8_t* src, uint16_t* dst, size_t count, bool restart) {
     for (size_t i = 0; i < count; ++i)
