@@ -31,7 +31,7 @@ final class Re6LauncherArt extends Drawable {
             invalidateSelf();
             if (root != null) { View focus = root.findFocus(); if (focus != null) focus.invalidate(); }
             if (primary != null) primary.invalidate();
-            if (emblem != null) emblem.setAlpha(.96f + .04f * (float)Math.sin(seconds() * 1.8f));
+            if (emblem != null) emblem.setAlpha(.92f + .08f * (float)Math.sin(seconds() * 1.8f));
             scheduleSelf(this, SystemClock.uptimeMillis() + 34);
         }
     };
@@ -112,17 +112,17 @@ final class Re6LauncherArt extends Drawable {
         float t=seconds();
         p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);p.setFilterBitmap(true);
         c.drawBitmap(city,null,cityRect,p);
-        p.setColor(0x36040719);c.drawRect(0,0,w,h,p);
-        // Keep the original neon colors visible; do not cover the city with full-screen blue washes.
+        p.setColor(0x72040719);c.drawRect(0,0,w,h,p);
+        wash(c,blue,w,h);wash(c,violet,w,h);
         // Soft, slowly drifting fog. Reuse the gradient and paths; no allocations per frame.
-        p.setShader(fog);p.setColor(0xFFFFFFFF);p.setAlpha(65);
+        p.setShader(fog);p.setColor(0xFFFFFFFF);p.setAlpha(115);
         for(int j=0;j<3;j++) {
             float x=w*(.18f+j*.32f+.14f*(float)Math.sin(t*.22f+j*2));
-            c.save();c.translate(x,h*(.76f+j*.06f));c.scale(w*.46f,h*.22f);c.drawCircle(0,0,1,p);c.restore();
+            c.save();c.translate(x,h*(.76f+j*.06f));c.scale(w*.55f,h*.36f);c.drawCircle(0,0,1,p);c.restore();
         }
         p.setShader(null);p.setAlpha(255);
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,h/850f));
-        p.setColor(0x235A71B5);c.drawPath(fibres,p);
+        p.setColor(0x305A71B5);c.drawPath(fibres,p);
         // Rain and airborne blue motes, limited to 44 primitives.
         for(int j=0;j<px.length;j++) {
             float y=((py[j]+t*speed[j])%1f)*h;
@@ -147,14 +147,12 @@ final class Re6LauncherArt extends Drawable {
         Flare(boolean a,boolean animated){active=a;this.animated=animated;}
         @Override protected void onBoundsChange(Rect b){
             if(b.isEmpty())return;
-            halo=new LinearGradient(0,b.top,0,b.bottom,new int[]{0,active?0x403A47B0:0x20333A92,active?0xB02D54F2:0x704A4D83,0},new float[]{0,.35f,.78f,1},Shader.TileMode.CLAMP);
-            line=new LinearGradient(b.left,0,b.right,0,new int[]{0,0xAA275CFF,0xFFE0EBFF,0xAA275CFF,0},new float[]{0,.18f,.5f,.82f,1},Shader.TileMode.CLAMP);
+            halo=new LinearGradient(0,b.top,0,b.bottom,new int[]{0,active?0xA44550BE:0x60333A92,active?0x704056A8:0x404A4D83,0},new float[]{0,.46f,.65f,1},Shader.TileMode.CLAMP);
+            line=new LinearGradient(b.left,0,b.right,0,new int[]{0,0xAA5579F9,0xE3C4CCFF,0x665052D0,0},new float[]{0,.18f,.44f,.78f,1},Shader.TileMode.CLAMP);
         }
         @Override public void draw(Canvas c){
             if(halo==null)return;Rect b=getBounds();p.setShader(halo);c.drawRect(b,p);
-            p.setShader(line);p.setAlpha(active?80:45);float y=b.top+b.height()*.78f;
-            c.drawRect(b.left,y-4,b.right,y+4,p);
-            p.setAlpha(active?255:155);c.drawRect(b.left,y-1.5f,b.right,y+1.5f,p);p.setShader(null);p.setAlpha(255);
+            p.setShader(line);p.setAlpha(active?255:155);float y=b.exactCenterY();c.drawRect(b.left,y-1,b.right,y+1,p);p.setShader(null);p.setAlpha(255);
             if(animated && active && ValueAnimator.areAnimatorsEnabled()) {
                 float phase=(SystemClock.uptimeMillis()%2400L)/2400f;
                 float x=b.left+b.width()*phase;

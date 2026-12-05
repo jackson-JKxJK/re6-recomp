@@ -9,3 +9,7 @@ O turbo Adreno foi retirado do menu e forçado a desligado no Java; a configura�
 O conceito aprovado é referência de layout, não uma captura do aplicativo: marca e símbolo 6 juntos à esquerda, seleção abaixo do texto, menu centralizado e barras Android ocultas (reaparecem por gesto). Fundo atualizado com a arte original da cidade fornecida pelo usuário, não o cenário vazio da montagem conceitual. As animações de chuva, névoa e partículas foram preservadas com menor intensidade.
 
 Presets gráficos: Baixo (540p, sem sombras e AF desligado), Médio (720p, sombras, filtragem padrão de pelo menos 4x), Alto (1080p, sombras, AF 16x). A resolução é a base em 16:9; o ajuste de proporção continua independente. Os perfis deixam FPS, driver e correções de compatibilidade intactos. O menu calcula o nome do perfil pelas opções atuais e mostra Personalizado quando divergirem. Resolução e filtragem exigem reiniciar o jogo. O perfil selecionado elimina os marcadores antigos do modo leve, que não é mais exibido.
+
+## Recuperação de abertura
+
+Após relato de fechamento na abertura do APK e325f4f, restaurados exatamente os blobs de SetupActivity.java, Re6LauncherArt.java e re6_city.webp de 3df1ac1 (versão que o usuário abriu e fotografou). A composição, o fundo mais nítido e o fullscreen experimental da revisão posterior estão temporariamente revertidos. Os presets gráficos e seus testes continuam presentes; nenhuma mudança em dados, drivers ou saves. Causa do fechamento ainda não confirmada sem logcat do dispositivo.
