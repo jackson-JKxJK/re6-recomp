@@ -596,8 +596,8 @@ final class SettingsMenu {
                 "re6_strict_geometry", false);
         header(tr("Shadow diagnostics", "阴影诊断"));
         flag(tr("Shadow diagnostic log", "阴影诊断日志"),
-                tr("Records depth writes, missing shadow textures and comparison samplers every five seconds. Enabled by default.",
-                        "每五秒记录深度写入、缺失阴影纹理与比较采样器。默认启用。"),
+                tr("Records depth writes, missing shadow textures and comparison samplers every five seconds. Enable only to investigate glitches.",
+                        "每五秒记录深度写入、缺失阴影纹理与比较采样器。仅排查问题时启用。"),
                 "no_re6_shadow_log", true);
         action(tr("Capture shadow problem", "捕获阴影问题"),
                 tr("Capture the next frame including depth and shadow maps. Return here and save the report afterwards.",
@@ -2373,7 +2373,7 @@ final class SettingsMenu {
     }
 
     // A chosen thing's fill: the outline colour, half see-through
-    private static int selectedFill() { return (EDGE & 0x00FFFFFF) | 0x66000000; }
+    static int selectedFill() { return (EDGE & 0x00FFFFFF) | 0x66000000; }
 
     // Saved menu size, in %
     // Menu size on top of the screen's own: the menus were laid out on a phone about 400 dp tall, so a small phone
