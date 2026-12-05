@@ -110,53 +110,44 @@ final class SettingsMenu {
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(theme(activity) == 0 ? new Re6LauncherArt() : menuPanel());
+        root.setBackground(menuPanel());
+        root.setClipToOutline(true);
+        root.setPadding(dp(4),dp(4),dp(4),dp(4));
 
         // top bar: the title, where you are, and the X; under it the tabs, then a fine accent line
         LinearLayout top = new LinearLayout(activity);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(18), dp(10), dp(10), dp(4));
-        TextView title = text("RE6  /  " + tr("Settings", "设置"), 23, CREAM, true);
-        title.setTypeface(Typeface.create("serif", Typeface.BOLD));
-        title.setLetterSpacing(0.05f);
+        TextView title = text("RE6  /  Configurações", 22, CREAM, true);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
         sub = text("", 15, DIM, false);
         TextView close = text("✕", 20, CREAM, false);
         close.setPadding(dp(14), dp(4), dp(14), dp(4));
         close.setBackground(plate(ROW, 1, 16));
         close.setOnClickListener(v -> dialog.dismiss());
-        View marker = new View(activity);
-        marker.setBackgroundColor(GOLD);
-        LinearLayout.LayoutParams markerLp = new LinearLayout.LayoutParams(dp(4), dp(25));
-        markerLp.rightMargin = dp(10);
-        top.addView(marker, markerLp);
         top.addView(title);
         top.addView(sub, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         top.addView(close);
         root.addView(top);
-        root.addView(rule(GOLD, 1));
 
         folder = gameFolder(activity);
         ini = new Ini(folder);
         gpu = GpuInfo.read(folder);
         sections = new LinearLayout(activity);
         sections.setOrientation(LinearLayout.HORIZONTAL);
-        sections.setPadding(dp(10), 0, dp(10), 0);
+        sections.setPadding(dp(12), dp(6), dp(12), dp(6));
         android.widget.HorizontalScrollView tabs = new android.widget.HorizontalScrollView(activity);
         tabs.setHorizontalScrollBarEnabled(false);
         tabs.addView(sections);
         root.addView(tabs);
-        root.addView(rule(EDGE, 1));
         list = new LinearLayout(activity);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(18), dp(6), dp(18), dp(12));
+        list.setPadding(dp(14), dp(4), dp(14), dp(12));
         scroll = new ScrollView(activity);
         scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        // The strip at the foot: what to know about the settings
-        root.addView(rule(EDGE, 1));
-        TextView foot = text(tr("Changes are saved at once · some need a restart (they say so) · long-press an empty spot "
-                + "to hide or show the touch controls", "设置即时保存 · 部分需重启生效（说明里会注明）· 长按画面空白处可隐藏 / 显示触屏按键"), 12, DIM, false);
-        foot.setPadding(dp(16), dp(6), dp(16), dp(8));
+        TextView foot=text("Alterações salvas automaticamente. Algumas exigem reiniciar.",12,DIM,false);
+        foot.setPadding(dp(16),dp(5),dp(16),dp(8));
         root.addView(foot);
         build();
 
@@ -212,22 +203,21 @@ final class SettingsMenu {
             tab.setOrientation(LinearLayout.VERTICAL);
             tab.setGravity(Gravity.CENTER_HORIZONTAL);
             TextView b = text(names[k], credits ? 13 : 15, on ? GOLD : (credits ? DIM : CREAM), on);
-            b.setPadding(dp(17), dp(11), dp(17), dp(10));
-            b.setTypeface(Typeface.create("serif", on ? Typeface.BOLD : Typeface.NORMAL));
-            b.setLetterSpacing(0.025f);
-            if (on) b.setBackground(theme(activity) == 0 ? Re6LauncherArt.selection(true) : plate(selectedFill(), 1, 3));
+            b.setPadding(dp(15),dp(10),dp(15),dp(10));
+            b.setTypeface(on?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
+            b.setTextColor(on?INK:(credits?DIM:CREAM));
+            b.setBackground(plate(on?GOLD:ROW,0,18));
             tab.addView(b);
-            View bar = new View(activity);  // (the selected tab: an accent bar under it)
-            bar.setBackgroundColor(on ? GOLD : Color.TRANSPARENT);
-            tab.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
             tab.setOnClickListener(v -> {
                 section = k;
                 page = null;
                 build();
                 scroll.scrollTo(0, 0);
             });
-            sections.addView(tab, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams tabParams=new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+            tabParams.rightMargin=dp(6);
+            sections.addView(tab,tabParams);
         }
         buildList();
     }
@@ -252,8 +242,7 @@ final class SettingsMenu {
                 pageRow(tr("GPU driver", "GPU 驱动"), tr("Which Vulkan driver the game uses.", "游戏使用的 Vulkan 驱动。"), this::buildDriver);
                 buildGraphics();
                 header(tr("More", "更多"));
-                pageRow(tr("Performance", "性能"), "CPU, memória e shaders.", this::buildPerformance);
-                pageRow(tr("Advanced graphics", "高级图形"), tr("Driver workarounds, geometry and shader diagnostics.", "驱动兼容、几何与着色器诊断。"), this::buildGraphicsAdvanced);
+                pageRow(tr("Performance", "性能"), "Memória e redução de travamentos.", this::buildPerformance);
                 pageRow(tr("Frame generation", "帧生成"), tr("Frames made between the game's.", "在游戏帧之间插入生成的帧。"), this::buildFrameGen);
                 pageRow(tr("Filters", "滤镜"), tr("The VHS and PS1 looks and the colour filter.", "录像带滤镜、PS1 风格滤镜与色彩滤镜。"), this::buildFilters);
                 break;
@@ -273,8 +262,7 @@ final class SettingsMenu {
             case 3: buildMultiplayer(); break;
             case 4: buildMods(); break;
             case 5:
-                pageRow("Compatibilidade", "Ajustes de geometria, shaders e drivers.", this::buildCompatibility);
-                pageRow("Testes avançados", "Ajustes experimentais de compatibilidade e sincronização.", this::buildExperimentalPerformance);
+                if(gpu.noBc()) action("Limpar cache de texturas","Recria as texturas convertidas quando necessário. Não apaga saves.",()->{clearAstcCache();build();});
                 buildMenuSettings();
                 break;
             default: buildCredits(); break;
@@ -386,8 +374,7 @@ final class SettingsMenu {
 
     private void buildResolution() {
         header(tr("Resolution", "分辨率"));
-        note(tr("The game's 3D resolution. On the handheld console it's 1280x720; docked, 1920x1080. Higher: sharper, "
-                        + "and more work for the GPU.", "掌机模式下游戏以 1280×720 绘制，底座模式为 1920×1080。提高分辨率画面更清晰，GPU 负载也更高。"));
+        note("Resoluções maiores melhoram a nitidez, mas exigem mais da GPU.");
         exclusive(tr("Base resolution", "基础分辨率"),
                 tr("The resolution the game renders at in handheld mode, without turning on docked mode. 540p is for weak "
                         + "phones, 360p for the weakest (menus and text get softer too). With Fullscreen fit it keeps the screen's shape (16:10: "
@@ -415,11 +402,6 @@ final class SettingsMenu {
                 tr("Keep the status and navigation bars on screen while playing. Off: they're hidden, and a swipe in from "
                         + "the edge brings them back for a moment. Takes effect the next time you come back to the game.", "显示状态栏和导航栏。关闭后仍可从边缘滑动临时显示。下次返回游戏时生效。"),
                 "system_bars", false);
-        toggle(tr("Draw controls with the GPU", "使用 GPU 绘制触控按键"),
-                tr("The touch controls drawn by the GPU, as Android usually does. Off: drawn by the CPU, which keeps them "
-                        + "away from the phone's OpenGL driver; Mali's crashed there in play. Off by default on MediaTek "
-                        + "and Exynos. Takes effect the next time you start the game.", "开启后使用 Android GPU 绘制触控界面，关闭后使用 CPU。部分 Mali 设备的 OpenGL 驱动可能在游戏中崩溃，联发科和 Exynos 设备默认关闭。下次启动生效。"),
-                () -> GameActivity.touchOnGpu(ini) ? 1 : 0, v -> ini.set("touch_gpu", v != 0 ? "1" : "0"));
         flag(tr("Docked mode", "底座模式"),
                 tr("The game thinks it's on the dock: its TV picture (1080p output, about twice the pixels of handheld) and "
                         + "your controls as player 1's Pro Controller. Much more work for the GPU: for strong phones. Takes "
@@ -430,7 +412,7 @@ final class SettingsMenu {
                         + "little cheaper.", "使用 AMD FSR 1 将 720p 画面放大至屏幕。关闭后采用开销较低的线性缩放。"),
                 "no_fsr", true);
 
-        header(tr("Picture", "图像"));
+        header("Taxa de quadros");
         final String[] caps = FPS_CAPS;
         choice(tr("FPS limit", "帧率上限"),
                 tr("The game measures how long each frame takes, so it runs at its normal speed at any of these: fewer "
@@ -458,8 +440,6 @@ final class SettingsMenu {
         flag(tr("Memory", "内存"), tr("The game's own RAM, then the phone's used / total.", "显示游戏内存，以及设备已用和总内存。"), "no_hud_ram", true);
         flag(tr("Heat", "发热"), tr("How close the phone is to slowing itself down from heat (Android's own measure, Android 12 and "
                 + "later): at 100 % it throttles hard. Yellow from 80 %, red from 95 %.", "Android 12 及以上显示系统热压力。80% 起为黄色，95% 起为红色，达到 100% 时会明显降频。"), "no_hud_heat", true);
-        flag(tr("Shaders building", "正在编译着色器"), tr("Pipelines being made in the background right now. Above 0, a new effect or area is "
-                + "being prepared: short hitches then are that.", "正在后台构建的管线数量。大于零时正在准备新区域或特效，可能出现短暂停顿。"), "no_hud_shaders", true);
     }
 
     private void buildGraphics() {
@@ -468,10 +448,6 @@ final class SettingsMenu {
                 tr("Those of the characters, enemies and scenery. Off, the shadow maps aren't drawn: less work for a weak "
                         + "GPU. Applies at once.", "绘制角色、敌人及场景的阴影。关闭后不绘制阴影贴图，可减少 GPU 负载。立即生效。"),
                 "no_shadows", true);
-        choice(tr("Shadow filtering", "阴影过滤"),
-                tr("Original uses the game's soft shadow filter. Point compatibility can show square edges. Restart required.", "原始模式保留游戏的柔和阴影过滤。点采样兼容模式可能出现方块边缘。需要重启。"),
-                new String[]{tr("Original / smooth", "原始 / 柔和"), tr("Point compatibility", "点采样兼容")},
-                () -> has("re6_shadow_safe") ? 1 : 0, v -> put("re6_shadow_safe", v == 1));
         header(tr("Textures", "纹理"));
         choice(tr("Anisotropic filtering", "各向异性过滤"),
                 tr("Texture sharpness at oblique angles. Higher levels use more GPU bandwidth. Does not change shadow samplers. Restart required.",
@@ -648,7 +624,7 @@ final class SettingsMenu {
         int level = full.exists() ? 2 : half.exists() ? 1 : 0;
         String[] presets = own ? new String[] {tr("Light (motion at 1/4)", "轻量（运动分辨率 1/4）"), tr("Balanced (motion at 1/3)", "均衡（运动分辨率 1/3）"), tr("Sharp (motion at 1/2)", "清晰（运动分辨率 1/2）")}
                                : new String[] {tr("Light (flow 25 %)", "轻量（光流 25%）"), tr("Balanced (flow 50 %)", "均衡（光流 50%）"), tr("Sharp (flow 100 %)", "清晰（光流 100%）")};
-        pick(tr("Quality Preset", "质量预设"), tr("How finely ", "调整") + (own ? tr("the generator", "帧生成算法") : "Lossless Scaling") + tr(" follows motion. Higher is "
+        pick("Qualidade da geração de quadros", tr("How finely ", "调整") + (own ? tr("the generator", "帧生成算法") : "Lossless Scaling") + tr(" follows motion. Higher is "
                 + "sharper with less smearing, and heavier on the GPU (each step about twice the work). Applies at once.", "的运动追踪精度。越高越清晰、拖影越少，每升一级 GPU 工作量约翻倍。立即生效。"),
                 presets, level, k -> {
                     Drivers.deleteTree(half);
@@ -680,40 +656,16 @@ final class SettingsMenu {
     }
 
     private void buildPerformance() {
-        header(tr("GPU work", "GPU 负载"));
-        flag(tr("Fast textures", "快速纹理"),
-                tr("For speed over accuracy: each draw's textures are looked up by where the game keeps them ("
-                        + "not what they are now), and textures the CPU rewrites are checked every other frame. Less CPU time "
-                        + "in busy places, but old glitches can come back: blood as big patches, magnified particles, a texture "
-                        + "a frame late. Applies at once.", "以准确性换取速度：按游戏存放纹理的位置查找每次绘制的纹理，CPU 改写的纹理隔帧检查。人多的场景 CPU 负担更低，但旧问题可能重现：血迹变成大块、粒子被放大、纹理晚一帧更新。立即生效。"),
-                "fast_textures", false);
-        exclusive(tr("Pipeline worker threads", "管线编译线程数"),
-                tr("Threads available to build GPU pipelines. More can finish shader warm-up sooner. "
-                        + "A draw waits if its pipeline is still being built. Takes effect on the next start.", "可用于编译 GPU 管线的线程数。增加线程可加快预热；绘制仍会等待正在构建的管线。下次启动生效。"),
-                new String[] {tr("2 (default)", "2（默认）"), "1", "3", "4"},
-                new String[] {null, "pipeline_threads_1", "pipeline_threads_3", "pipeline_threads_4"});
-        header("CPU");
-        flag(tr("Performance hints", "性能提示"),
-                tr("Tells Android how long each frame should take and how much work it took, so it raises the clocks in "
-                        + "time instead of letting them drop on every wait (Android 13 or newer). Usually a steadier pace.", "向 Android 13 及以上报告每帧的目标和实际耗时，帮助系统及时调频，使帧间隔更稳定。"),
-                "no_adpf", true);
-        flag(tr("Game threads on the fast cores", "将游戏线程绑定至大核"),
-                tr("The three threads that build each frame go on the fast cores (if the phone has at least three). Off: "
-                        + "Android places them.", "设备至少有三个高性能核心时，将三个主要帧处理线程绑定至大核。关闭后由 Android 调度。"),
-                "no_affinity", true);
-        header(tr("Memory and shaders", "内存与着色器"));
+        header("Memória e desempenho");
         flag(tr("Low memory", "低内存模式"),
-                tr("Smaller caches, as on a phone with less than 5 GB (it's already like that there). Takes effect on the "
-                        + "next start.", "减小缓存。内存不足 5 GB 的设备默认启用。下次启动生效。"),
-                "low_memory", false);
+                "Reduz o tamanho dos caches para aparelhos com pouca RAM. Reinicie o jogo para aplicar.",
+                "low_memory",false);
         flag(tr("Shader warm-up", "着色器预热"),
-                tr("At start it builds the pipelines seen in earlier runs, so they don't drop frames when they appear. "
-                        + "Takes effect on the next start.", "启动时编译之前用过的管线，减少它们再次出现时的卡顿。下次启动生效。"),
-                "no_warmup", true);
+                "Prepara os shaders já usados durante a abertura do jogo, reduzindo travamentos durante a partida. Requer reinício.",
+                "no_warmup",true);
         flag(tr("Async shaders", "异步着色器"),
-                tr("A shader the game hasn't used before is translated in the background, and what needs it shows a moment "
-                        + "late the first time. Off: the game stops until it's translated (a short freeze).", "后台翻译首次出现的着色器，对应物体可能稍晚显示。关闭后游戏会等待翻译完成。"),
-                "no_async_shaders", true);
+                "Prepara novos shaders em segundo plano. Pode reduzir pausas curtas durante o jogo.",
+                "no_async_shaders",true);
     }
 
     private void buildExperimentalPerformance() {
@@ -2031,13 +1983,10 @@ final class SettingsMenu {
     // ---- rows -----------------------------------------------------------------------------------------------------------
 
     private void header(String title) {
-        TextView t = text(title.toUpperCase(java.util.Locale.ROOT), 17, GOLD, true);
-        t.setTypeface(Typeface.create("serif", Typeface.BOLD));
-        t.setLetterSpacing(0.06f);
-        t.setPadding(dp(6), dp(18), 0, dp(6));
+        TextView t=text(title,16,GOLD,true);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(dp(6),dp(15),0,dp(7));
         list.addView(t);
-        View line = rule(GOLD, 1);
-        list.addView(line);
     }
 
     private void note(String s) {
@@ -2060,9 +2009,9 @@ final class SettingsMenu {
         outer.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        olp.setMargins(0, dp(4), 0, 0);
+        olp.setMargins(0,dp(6),0,0);
         outer.setLayoutParams(olp);
-        outer.setBackground(plate(ROW, 1, 3));
+        outer.setBackground(plate(ROW,0,14));
         LinearLayout r = new LinearLayout(activity);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(dp(52));
@@ -2070,8 +2019,8 @@ final class SettingsMenu {
         TextView t = text(title, 16, CREAM, false);
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         value.setPadding(dp(10), dp(6), dp(10), dp(6));
-        value.setTypeface(Typeface.create("serif", Typeface.BOLD));
-        value.setBackground(plate(PANEL, 1, 2));
+        value.setTypeface(Typeface.DEFAULT_BOLD);
+        value.setBackground(plate(PANEL,0,16));
         r.addView(value);
         final TextView helpText = text(help, 13, DIM, false);
         helpText.setPadding(dp(14), 0, dp(14), dp(10));
@@ -2082,6 +2031,7 @@ final class SettingsMenu {
         ring.setShape(GradientDrawable.OVAL);
         ring.setStroke(dp(1), EDGE);
         q.setBackground(ring);
+        q.setContentDescription("Informações sobre "+title);
         q.setOnClickListener(x -> helpText.setVisibility(helpText.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
         r.addView(q, new LinearLayout.LayoutParams(dp(30), dp(30)));
         outer.addView(r);
@@ -2123,7 +2073,7 @@ final class SettingsMenu {
         LinearLayout top = new LinearLayout(activity);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(16), dp(8), dp(8), dp(8));
-        TextView t = text("◆  " + title, 18, GOLD, true);
+        TextView t = text(title, 18, GOLD, true);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         TextView close = text("✕", 20, CREAM, false);
         close.setPadding(dp(12), dp(2), dp(12), dp(2));
@@ -2132,8 +2082,7 @@ final class SettingsMenu {
         top.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         top.addView(close);
         root.addView(top);
-        root.addView(rule(GOLD, 1));
-        root.addView(rule(GREEN, 1));
+        root.setClipToOutline(true);
         LinearLayout items = new LinearLayout(activity);
         items.setOrientation(LinearLayout.VERTICAL);
         items.setPadding(dp(10), dp(6), dp(10), dp(10));
@@ -2144,9 +2093,9 @@ final class SettingsMenu {
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(dp(14), dp(12), dp(14), dp(12));
             r.setBackground(on ? gold() : plate(ROW, 1, 2));
-            TextView name = text((on ? "◆  " : "") + options[i], 16, on ? INK : CREAM, on);
+            TextView name = text(options[i], 16, on ? INK : CREAM, on);
             r.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            if (on) r.addView(text("◆", 14, INK, true));
+            if (on) r.addView(text("✓", 16, INK, true));
             r.setOnClickListener(v -> {
                 d.dismiss();
                 if (k != current) pick.accept(k);
@@ -2173,7 +2122,7 @@ final class SettingsMenu {
     private GradientDrawable gold() {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {GOLD, EDGE});
         g.setStroke(dp(1), CREAM);
-        g.setCornerRadius(dp(3));
+        g.setCornerRadius(dp(14));
         return g;
     }
 
@@ -2359,18 +2308,18 @@ final class SettingsMenu {
     }
 
     private GradientDrawable menuPanel() {
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{PANEL, ROW, PANEL});
-        d.setStroke(dp(1), EDGE);
-        d.setCornerRadii(new float[]{dp(12), dp(12), dp(3), dp(3), dp(12), dp(12), dp(3), dp(3)});
+        GradientDrawable d=new GradientDrawable();
+        d.setColor(PANEL);
+        d.setStroke(dp(1),EDGE);
+        d.setCornerRadius(dp(22));
         return d;
     }
 
     private GradientDrawable plate(int fill, int strokeDp, int radiusDp) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
-        d.setStroke(dp(strokeDp), EDGE);
-        d.setCornerRadius(dp(Math.max(radiusDp, 2)));  // compact, angular HUD panels
+        if(strokeDp>0)d.setStroke(dp(strokeDp),EDGE);
+        d.setCornerRadius(dp(radiusDp==0?22:Math.max(radiusDp,12)));
         return d;
     }
 

@@ -33,3 +33,7 @@ O launcher não mostra mais o preset e o diálogo Configurações reúne pasta d
 ## Tela inicial simplificada
 
 A pedido do usuário, substituída a tela temática por um formulário estático de duas pastas e botão Iniciar jogo. Sem animação, menu de navegação, driver ou presets na abertura. Instalações existentes mantêm os caminhos anteriores; instalações novas precisam selecionar a pasta do jogo e a raiz de dados. Os saves ficam em <dados>/save, e a raiz também contém configurações e cache. Alterar a raiz requer confirmação, sem mover ou apagar saves antigos. A rotina de início do jogo permanece idêntica. Validar seleção de pastas em instalação nova e atualização no aparelho.
+
+## Engrenagem arredondada e simplificada
+
+Painel de 22dp, linhas de 14dp, seletores arredondados, tipografia sans-serif e abas em cápsulas. Removidos fundo celular, realces luminosos e divisórias decorativas. Páginas de gráficos avançados, compatibilidade de baixo nível e testes experimentais não são mais expostas; flags e mecanismos existentes são preservados. Desempenho oferece memória, pré-aquecimento e shaders assíncronos. Ocultados modo de desenho GPU dos controles, filtro experimental de sombras e contador de compilação. Mantidos resolução, proporção, FPS, sombras, filtragem, drivers, geração de quadros, filtros, controles, saves, multiplayer e mods. Nenhum ajuste salvo é redefinido pela atualização. Tela inicial de duas pastas não modificada.
