@@ -6,7 +6,6 @@ import android.content.SharedPreferences;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -43,7 +42,7 @@ import java.util.function.Supplier;
 //     itself (how older versions worked) or any other. Where the game files are goes in its rutas.txt (rutas.h).
 // files/game_folder.txt and files/carpeta.txt remember them; the game (GameActivity, a NativeActivity: libnier.so) reads
 // the data folder from carpeta.txt. Without game_folder.txt (an install from before), the game folder is the data folder.
-// After that, straight to the game. The app decrypts nothing and takes no NSP/XCI.
+// After that, the operations launcher offers an explicit Start action. The app decrypts nothing and takes no NSP/XCI.
 // Looks like the in-game settings menu: dark glass panels, accent outlines, light headings. Every page is the same frame: a title
 // and a line under it, the page itself (scrolls), a status line and the buttons at the bottom, above the system's bar.
 // With a controller: the d-pad moves the focus and A presses (Android turns A into DPAD_CENTER).
@@ -53,9 +52,10 @@ public final class SetupActivity extends Activity {
 
     // (the names are roles, as in SettingsMenu: WINE the page, PANEL a box, ROW a row, LIT a focused row, BRONZE a
     // chosen fill)
-    private static final int WINE = 0xFF09090B, PANEL = 0xF019171A, ROW = 0xF0222023, LIT = 0xFF56252B;
-    private static final int BRONZE = 0xFF262124, EDGE = 0xFF685459, GOLD = 0xFFE9D1BD;
-    private static final int CREAM = 0xFFF5F0ED, DIM = 0xFFB8ADB0, GOOD = 0xFF8FD8A8, ALERT = 0xFFFF9678;
+    private static final int PANEL = 0xE60C1822, ROW = 0xEE152733, LIT = 0xFF294B5A;
+    private static final int BRONZE = 0xF0192C38, EDGE = 0xFF456674, GOLD = 0xFF8ED5E1;
+    private static final int CREAM = 0xFFF1F4F1, DIM = 0xFFB4C7CF, GOOD = 0xFF9BD9BD, ALERT = 0xFFFFA383;
+    private static final int CRIMSON = 0xFFB84E51, AMBER = 0xFFE6B77C;
 
     private File browsing;      // the browser's folder; null: the list of storages
     private boolean forData;    // what the browser is choosing
@@ -91,31 +91,9 @@ public final class SetupActivity extends Activity {
         DumpScanner.Result saved = data != null ? DumpScanner.load(data) : null;
         if (saved != null) {
             found = saved;
-            // Both folders chosen and the files where they were: straight to the game, past this screen. It shows again
-            // if something is missing (below), if the game's settings panel asked for it ("Change folder" leaves the file
-            // elegir_carpeta in the data folder) or if the app is opened twice within 10 seconds, the way out when the
-            // game doesn't get as far as starting.
-            File ask = new File(data, "elegir_carpeta");
-            File stamp = new File(getFilesDir(), "ultimo_arranque.txt");
-            long last = 0;
-            try {
-                last = Long.parseLong(new String(Files.readAllBytes(stamp.toPath())).trim());
-            } catch (IOException | NumberFormatException e) {
-                // no earlier start
-            }
-            long now = System.currentTimeMillis();
-            boolean again = now >= last && now - last < 10000;
-            if (saved.ready() && !ask.exists() && !again) {
-                try {
-                    Files.write(stamp.toPath(), Long.toString(now).getBytes());
-                } catch (IOException e) {
-                    // without the stamp only the "twice in a row" way out is lost
-                }
-                startGame();
-                return;
-            }
-            ask.delete();
-            stamp.delete();
+            // Always show the operations launcher, including after the initial setup.
+            new File(data, "elegir_carpeta").delete();
+            new File(getFilesDir(), "ultimo_arranque.txt").delete();
             showResult();
             return;
         }
@@ -216,7 +194,7 @@ public final class SetupActivity extends Activity {
         if (dir == null) {
             for (StorageVolume volume : getSystemService(StorageManager.class).getStorageVolumes()) {
                 File d = volume.getDirectory();
-                if (d != null) item(where, "💾   " + volume.getDescription(this), v -> showBrowser(d, data));
+                if (d != null) item(where, "[DISCO]  " + volume.getDescription(this), v -> showBrowser(d, data));
             }
         } else {
             item(where, tr("⬆   Up", "⬆   上一级"), v -> showBrowser(parentOf(dir), data));
@@ -227,7 +205,7 @@ public final class SetupActivity extends Activity {
                 Arrays.sort(subs, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
                 for (File sub : subs) {
                     if (sub.getName().startsWith(".")) continue;
-                    item(where, "📁   " + sub.getName(), v -> showBrowser(sub, data));
+                    item(where, "»  " + sub.getName(), v -> showBrowser(sub, data));
                     n++;
                 }
             }
@@ -406,12 +384,13 @@ public final class SetupActivity extends Activity {
         File game = gameFolder(), data = saved(DATA_FILE);
         boolean dataOk = data != null && data.isDirectory();
         boolean ready = r.ready() && dataOk && !dataSetupFailed;
-        page(Game.NAME.toUpperCase(java.util.Locale.ROOT),
-                ready ? tr("Ready to start.", "可以启动游戏。") : tr("Check the items marked below.", "请检查下方标记的项目。"),
+        page("CENTRAL DE OPERAÇÕES",
+                ready ? "SISTEMA PRONTO  /  Arquivos verificados. Aguardando início da missão."
+                      : "ATENÇÃO  /  Verifique os itens assinalados antes de iniciar.",
                 () -> showResult(message, color));
         LinearLayout cols = columns();
 
-        LinearLayout left = panel(cols, tr("GAME FOLDER", "游戏文件夹"));
+        LinearLayout left = panel(cols, "01  /  ARQUIVOS DA MISSÃO");
         left.addView(pathLine(game != null ? game.getPath() : tr("None selected", "尚未选择")));
         left.addView(check(r.exefs != null, r.exefs != null ? tr("Game version ", "游戏版本 ") + Game.VERSIONS[Math.max(r.exefsVersion, 0)]
                 : r.exefsProblem != null ? r.exefsProblem.text(chinese)
@@ -426,7 +405,7 @@ public final class SetupActivity extends Activity {
                         " 个 DLC 已跳过。请保留文件夹名称中的标题 ID。"), DIM));
         }
 
-        LinearLayout right = panel(cols, tr("AUTOMATIC SAVES", "自动存档目录"));
+        LinearLayout right = panel(cols, "02  /  DADOS E RENDERIZAÇÃO");
         right.addView(pathLine(dataOk ? data.getPath() : tr("None selected", "尚未选择")));
         if (dataOk) {
             boolean same = game != null && sameFolder(game, data);
@@ -438,15 +417,18 @@ public final class SetupActivity extends Activity {
             right.addView(check(false, tr("Select the game folder again to configure saves automatically.", "重新选择游戏文件夹以自动配置存档。")));
         }
 
+        right.addView(divider(EDGE));
+        right.addView(technical("DRIVER GRÁFICO", 11, AMBER));
         selectedDriverLine = line(driverSummary(), GOLD);
         right.addView(selectedDriverLine);
 
         Button first = null;
-        if (ready) first = action(tr("Start game", "启动游戏"), true, v -> startGame());
+        if (ready) first = action("▶  INICIAR MISSÃO", true, v -> startGame());
         Button changeGame = action(r.ready() ? tr("Game folder", "游戏文件夹") : tr("Choose game folder", "选择游戏文件夹"), !r.ready(),
                 v -> showBrowser(game != null && game.isDirectory() ? game : null, false));
         if (first == null) first = changeGame;
-        action(tr("GPU driver", "GPU 驱动"), false, v -> startActivity(new Intent(this, DriverActivity.class)));
+        action("DRIVER GRÁFICO", false, v -> startActivity(new Intent(this, DriverActivity.class)));
+        action("SAIR", false, v -> finish());
         if (message != null) say(message.get(), color);
         first.requestFocus();
     }
@@ -558,34 +540,46 @@ public final class SetupActivity extends Activity {
 
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
-        top.setPadding(pad * 2, dp(7), pad * 2, dp(5));
+        top.setPadding(pad * 2, dp(6), pad * 2, dp(4));
         LinearLayout identity = new LinearLayout(this);
         identity.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand = text("RESIDENT EVIL 6", 28, CREAM, true);
+        LinearLayout wordmark = new LinearLayout(this);
+        wordmark.setOrientation(LinearLayout.VERTICAL);
+        TextView overline = technical("BIOHAZARD  /  CENTRAL TÁTICA", 10, AMBER);
+        wordmark.addView(overline);
+        TextView brand = text("RESIDENT EVIL", 27, CREAM, true);
         brand.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        brand.setLetterSpacing(0.15f);
-        identity.addView(brand, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        TextView edition = text("RECOMP  /  ARM64", 12, GOLD, false);
-        edition.setPadding(dp(10), dp(5), dp(10), dp(5));
-        edition.setBackground(plate(BRONZE, 1, 4));
-        edition.setTypeface(Typeface.MONOSPACE);
-        identity.addView(edition);
+        brand.setLetterSpacing(0.16f);
+        brand.setIncludeFontPadding(false);
+        wordmark.addView(brand);
+        identity.addView(wordmark);
+        TextView six = text("6", 45, GOLD, true);
+        six.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC));
+        six.setIncludeFontPadding(false);
+        six.setPadding(dp(8), 0, dp(20), 0);
+        identity.addView(six);
+        View space = new View(this);
+        identity.addView(space, new LinearLayout.LayoutParams(0, 1, 1));
+        LinearLayout telemetry = new LinearLayout(this);
+        telemetry.setOrientation(LinearLayout.VERTICAL);
+        telemetry.setPadding(dp(10), dp(4), dp(10), dp(4));
+        telemetry.setBackground(Re6LauncherArt.plate(0xD012232D, EDGE, GOLD, dp(1), dp(8)));
+        telemetry.addView(technical("RECOMP  /  ARM64", 11, GOLD));
+        telemetry.addView(technical("VULKAN  •  " + Game.VERSION, 10, DIM));
+        identity.addView(telemetry);
         top.addView(identity);
+        top.addView(divider(CRIMSON));
         LinearLayout heading = new LinearLayout(this);
-        heading.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t = text(title, 17, GOLD, true);
+        heading.setOrientation(LinearLayout.VERTICAL);
+        heading.setPadding(0, dp(4), 0, dp(2));
+        TextView t = text("»  " + title.toUpperCase(java.util.Locale.ROOT), 17, GOLD, true);
         t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        heading.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        t.setLetterSpacing(0.06f);
+        heading.addView(t);
+        TextView i = text(intro, 13, CREAM, false);
+        i.setPadding(dp(12), 0, 0, 0);
+        heading.addView(i);
         top.addView(heading);
-        TextView i = text(intro, 14, CREAM, false);
-        i.setGravity(Gravity.CENTER);
-        i.setPadding(0, dp(4), 0, 0);
-        top.addView(i);
-        View rule = new View(this);
-        rule.setBackgroundColor(0xFF91383F);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2));
-        rlp.topMargin = dp(5);
-        top.addView(rule, rlp);
         whole.addView(top);
 
         ScrollView scroll = new ScrollView(this);
@@ -603,7 +597,9 @@ public final class SetupActivity extends Activity {
 
         buttons = new LinearLayout(this);
         buttons.setGravity(Gravity.CENTER);
-        buttons.setPadding(pad, 0, pad, dp(10));
+        buttons.setPadding(pad, dp(4), pad, dp(6));
+        buttons.setBackgroundColor(0xDF07131B);
+        whole.addView(divider(EDGE));
         whole.addView(buttons);
 
         whole.setOnApplyWindowInsetsListener((v, insets) -> {  // (the buttons stay above the system's bar)
@@ -623,16 +619,21 @@ public final class SetupActivity extends Activity {
     // A button at the bottom; the main one in gold
     private Button action(String label, boolean main, View.OnClickListener click) {
         Button b = new Button(this);
-        b.setText(label);
+        b.setText(label.toUpperCase(java.util.Locale.ROOT));
         b.setAllCaps(false);
         b.setTextColor(CREAM);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        if (main) b.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        b.setBackground(states(main ? 0xFF762D35 : BRONZE, main ? 0xFF9C4149 : LIT, 1, 9));
-        b.setPadding(dp(18), 0, dp(18), 0);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        b.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        b.setLetterSpacing(0.035f);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setStateListAnimator(null);
+        b.setBackgroundTintList(null);
+        b.setBackground(states(main ? 0xFF702B35 : BRONZE, main ? 0xFFAD4854 : LIT, 1, 8, main));
+        b.setPadding(dp(12), 0, dp(12), 0);
         b.setOnClickListener(click);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(46));
-        lp.setMargins(dp(6), 0, dp(6), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(46), main ? 1.4f : 1f);
+        lp.setMargins(dp(4), 0, dp(4), 0);
         buttons.addView(b, lp);
         return b;
     }
@@ -652,9 +653,12 @@ public final class SetupActivity extends Activity {
     private LinearLayout panel(LinearLayout parent, String heading) {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
-        p.setBackground(plate(PANEL, 1, 12));
-        p.setPadding(dp(14), dp(10), dp(14), dp(10));
-        if (heading != null) p.addView(text(heading, 13, GOLD, true));
+        p.setBackground(Re6LauncherArt.plate(PANEL, EDGE, GOLD, dp(1), dp(11)));
+        p.setPadding(dp(14), dp(8), dp(14), dp(10));
+        if (heading != null) {
+            p.addView(technical(heading, 13, GOLD));
+            p.addView(divider(EDGE));
+        }
         LinearLayout.LayoutParams lp = parent == body
                 ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 : new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
@@ -669,7 +673,8 @@ public final class SetupActivity extends Activity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(18), dp(10), 0, 0);
-        c.addView(text(heading, 13, GOLD, true));
+        c.addView(technical(heading, 13, GOLD));
+        c.addView(divider(EDGE));
         parent.addView(c, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         return c;
     }
@@ -678,7 +683,7 @@ public final class SetupActivity extends Activity {
     private void item(LinearLayout parent, String label, View.OnClickListener click) {
         TextView t = text(label, 15, CREAM, false);
         t.setPadding(dp(12), dp(10), dp(12), dp(10));
-        t.setBackground(states(ROW, LIT, 1, 7));
+        t.setBackground(states(ROW, LIT, 1, 5, false));
         t.setFocusable(true);
         t.setClickable(true);
         t.setOnClickListener(click);
@@ -721,7 +726,7 @@ public final class SetupActivity extends Activity {
     }
 
     private TextView check(boolean ok, String s) {
-        return line((ok ? "✓  " : "✗  ") + s, ok ? GOOD : ALERT);
+        return line((ok ? "[OK]  " : "[!]  ") + s, ok ? GOOD : ALERT);
     }
 
     private TextView line(String s, int color) {
@@ -739,22 +744,30 @@ public final class SetupActivity extends Activity {
         return t;
     }
 
-    private GradientDrawable plate(int fill, int strokeDp, int radiusDp) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(fill);
-        d.setStroke(dp(strokeDp), EDGE);
-        d.setCornerRadius(dp(radiusDp));
-        return d;
+    private TextView technical(String label, int sp, int color) {
+        TextView t = text(label, sp, color, true);
+        t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        t.setLetterSpacing(0.035f);
+        return t;
     }
 
-    // Plain, and lit with a gold edge while focused (a controller) or pressed
-    private StateListDrawable states(int fill, int lit, int strokeDp, int radiusDp) {
+    private View divider(int color) {
+        View v = new View(this);
+        v.setBackgroundColor(color);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        lp.setMargins(0, dp(4), 0, dp(4));
+        v.setLayoutParams(lp);
+        return v;
+    }
+
+    private StateListDrawable states(int fill, int lit, int strokeDp, int cutDp, boolean main) {
         StateListDrawable s = new StateListDrawable();
-        GradientDrawable on = plate(lit, strokeDp + 1, radiusDp);
-        on.setStroke(dp(strokeDp + 1), GOLD);
-        s.addState(new int[] {android.R.attr.state_pressed}, on);
-        s.addState(new int[] {android.R.attr.state_focused}, on);
-        s.addState(new int[0], plate(fill, strokeDp, radiusDp));
+        int accent = main ? CRIMSON : GOLD;
+        s.addState(new int[]{android.R.attr.state_pressed},
+                Re6LauncherArt.plate(lit, CREAM, accent, dp(strokeDp + 1), dp(cutDp)));
+        s.addState(new int[]{android.R.attr.state_focused},
+                Re6LauncherArt.plate(lit, CREAM, accent, dp(strokeDp + 1), dp(cutDp)));
+        s.addState(new int[0], Re6LauncherArt.plate(fill, main ? CRIMSON : EDGE, accent, dp(strokeDp), dp(cutDp)));
         return s;
     }
 

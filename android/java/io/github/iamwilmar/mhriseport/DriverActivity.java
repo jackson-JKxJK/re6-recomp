@@ -62,15 +62,17 @@ public final class DriverActivity extends Activity {
         SettingsMenu.applyTheme(this);  // (the menu colours, for every panel this activity shows)
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(PANEL);
+        boolean launcher = !getIntent().getBooleanExtra(FROM_GAME, false);
+        if (launcher) root.setBackground(new Re6LauncherArt());
+        else root.setBackgroundColor(PANEL);
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(18), dp(10), dp(10), dp(10));
-        TextView title = text(SettingsMenu.localizeEnglish(this, "SETTINGS"), 22, GOLD, true);
+        TextView title = text(launcher ? "RE6  /  OPERAÇÕES" : "CONFIGURAÇÕES", 22, GOLD, true);
         title.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         title.setLetterSpacing(0.06f);
-        TextView sub = text(SettingsMenu.localizeEnglish(this, "  ◆  GPU driver"), 17, CREAM, false);
+        TextView sub = text("  »  DRIVER GRÁFICO", 17, CREAM, false);
         TextView close = text("✕", 22, CREAM, false);
         close.setPadding(dp(14), dp(4), dp(14), dp(4));
         close.setBackground(plate(ROW, 1, 10));
@@ -447,6 +449,17 @@ public final class DriverActivity extends Activity {
         TextView b = text(s, 16, main ? SettingsMenu.INK : CREAM, true);
         b.setGravity(Gravity.CENTER);
         b.setBackground(plate(main ? GOLD : SettingsMenu.selectedFill(), 1, 4));
+        if (!getIntent().getBooleanExtra(FROM_GAME, false)) {
+            b.setTextColor(0xFFF1F4F1);
+            b.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+            android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+            int accent = main ? 0xFFB84E51 : 0xFF8ED5E1;
+            states.addState(new int[]{android.R.attr.state_focused}, Re6LauncherArt.plate(0xFF294B5A, 0xFFF1F4F1, accent, dp(2), dp(8)));
+            states.addState(new int[]{android.R.attr.state_pressed}, Re6LauncherArt.plate(0xFF294B5A, 0xFFF1F4F1, accent, dp(2), dp(8)));
+            states.addState(new int[0], Re6LauncherArt.plate(main ? 0xFF702B35 : 0xF0192C38, accent, accent, dp(1), dp(8)));
+            b.setBackground(states);
+            b.setFocusable(true);
+        }
         return b;
     }
 
@@ -461,7 +474,7 @@ public final class DriverActivity extends Activity {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
         d.setStroke(dp(strokeDp), EDGE);
-        d.setCornerRadius(dp(radiusDp));
+        d.setCornerRadius(dp(Math.min(radiusDp, 3)));
         return d;
     }
 
