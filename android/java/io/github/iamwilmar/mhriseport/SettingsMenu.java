@@ -108,19 +108,26 @@ final class SettingsMenu {
     }
 
     private final boolean chinese;
+    private final int language;
+    private final float scaledDensity;
     private final String[] mapNames;
+    private final String[] tabsNames;
+    private int drawnSection = -1;
 
     private String tr(String english, String simplifiedChinese) {
-        return localize(activity, english, simplifiedChinese);
+        return language == 1 ? simplifiedChinese : language == 2 ? PtBr.get(english) : english;
     }
 
     SettingsMenu(GameActivity activity, Controls cfg) {
         applyTheme(activity);
         this.activity = activity;
         this.cfg = cfg;
-        chinese = usesChinese(activity);
+        language = languageIndex(activity);
+        chinese = language == 1;
         mapNames = mappingNames();
+        tabsNames = sectionNames();
         this.scale = sizeFactor(activity);
+        scaledDensity = activity.getResources().getDisplayMetrics().density * scale;
         dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
@@ -212,8 +219,13 @@ final class SettingsMenu {
     }
 
     private void build() {
-        String[] names = sectionNames();
+        String[] names = tabsNames;
         if (section < 0 || section >= names.length) section = 0;
+        if (drawnSection == section) {
+            buildList();
+            return;
+        }
+        drawnSection = section;
         sections.removeAllViews();
         for (int i = 0; i < names.length; i++) {
             final int k = i;
@@ -244,7 +256,7 @@ final class SettingsMenu {
     }
 
     private void buildList() {
-        String[] names = sectionNames();
+        String[] names = tabsNames;
         sub.setText("   " + names[section] + (page != null ? "  /  " + pageTitle : ""));
         list.removeAllViews();
         if (page != null) {
@@ -348,7 +360,7 @@ final class SettingsMenu {
     }
 
     private void choose(String[] files, String name) {
-        for (int i = 1; i < files.length; i++) put(files[i], files[i].equals(name));
+        ini.select(files, name);
     }
 
     private int lowEnd() {
@@ -438,7 +450,7 @@ final class SettingsMenu {
         colourNumber(tr("Contrast", "对比度"), tr("Around the middle grey.", "以中间灰为中心调整。"), "color_contrast", -100, 100, 5, "");
         colourNumber(tr("Brightness", "亮度"), tr("Lighter or darker.", "更亮或更暗。"), "color_brightness", -100, 100, 5, "");
         action(tr("Reset the colours", "恢复默认色彩"), tr("All six back to 0.", "六项全部归零。"), () -> {
-            for (String k : COLOUR_KEYS) ini.set(k, null);
+            ini.clear(COLOUR_KEYS);
             buildList();
         });
     }
@@ -515,7 +527,7 @@ final class SettingsMenu {
                         if (has(caps[i])) return i;
                     return 0;
                 }, v -> {
-                    for (int i = 1; i < caps.length; i++) put(caps[i], i == v);
+                    ini.select(caps, caps[v]);
                 });
         flag(tr("FPS counter", "帧率计数器"), tr("The number in the corner. Off by default.", "在屏幕角落显示帧率。默认关闭。"), "fps_on",
                 false);
@@ -551,7 +563,8 @@ final class SettingsMenu {
                         "提高斜视角下的纹理清晰度。较高等级消耗更多 GPU 带宽。不修改阴影采样器。需要重启。"),
                 new String[]{tr("Off", "关"), tr("Game / 4x minimum", "游戏默认 / 最低 4x"), "8x", "16x"}, () ->
                         has("no_af") ? 0 : has("re6_texture_ultra") ? 3 : has("re6_texture_af8") ? 2 : 1,
-                v -> { put("no_af", v == 0); put("re6_texture_af8", v == 2); put("re6_texture_ultra", v == 3); put("game_af", false); });
+                v -> ini.select(new String[]{"no_af", "game_af", "re6_texture_af8", "re6_texture_ultra"},
+                        v == 0 ? "no_af" : v == 2 ? "re6_texture_af8" : v == 3 ? "re6_texture_ultra" : null));
     }
 
     private void buildGraphicsAdvanced() {
@@ -591,7 +604,7 @@ final class SettingsMenu {
                             if (has(files[i])) return i;
                         return 0;
                     }, v -> {
-                        for (int i = 1; i < files.length; i++) put(files[i], i == v);
+                        ini.select(files, files[v]);
                     });
         }
         flag(tr("Qualcomm shadow compatibility", "高通阴影兼容"),
@@ -2540,7 +2553,7 @@ final class SettingsMenu {
                 if (has(files[i])) return i;
             return 0;
         }, v -> {
-            for (int i = 1; i < files.length; i++) put(files[i], i == v);
+            ini.select(files, files[v]);
         });
     }
 
@@ -2597,7 +2610,7 @@ final class SettingsMenu {
     }
 
     private int dp(int v) {  // (scaled by the menu size; 1 dp rules never vanish)
-        float px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v * scale, activity.getResources().getDisplayMetrics());
+        float px = v * scaledDensity;
         return v > 0 ? Math.max(1, Math.round(px)) : Math.round(px);
     }
 }

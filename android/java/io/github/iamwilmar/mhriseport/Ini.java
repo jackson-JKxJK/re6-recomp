@@ -194,9 +194,31 @@ final class Ini {
     // null or empty removes the line. Drops the old file of that name too, so the two can't disagree.
     void set(String name, String value) {
         load();
+        updateValue(name, value);
+        save();
+    }
+
+    private void updateValue(String name, String value) {
         if (value == null || value.isEmpty()) values.remove(name);
         else values.put(name, value);
         if (folder != null) new File(folder, name).delete();
+    }
+
+    // A group of mutually exclusive switches is one settings transaction.
+    // Reload once to retain changes from other menu instances, then publish once.
+    void select(String[] names, String selected) {
+        load();
+        for (String name : names) {
+            if (name != null) updateValue(name, name.equals(selected) ? "1" : null);
+        }
+        save();
+    }
+
+    void clear(String[] names) {
+        load();
+        for (String name : names) {
+            if (name != null) updateValue(name, null);
+        }
         save();
     }
 
