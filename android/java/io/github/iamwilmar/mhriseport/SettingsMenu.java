@@ -41,13 +41,13 @@ final class SettingsMenu {
     // The menu's colours: a theme (System > Menu colours), set by applyTheme before anything is drawn. The names are
     // roles: PANEL the window, ROW a row, EDGE the outlines, GOLD the accent (values, the selected tab), CREAM the text,
     // DIM the help, RED and GREEN two more accents; INK the text on an accent fill
-    static int PANEL = 0xFA101012, ROW = 0xFF201D20, EDGE = 0xFF685459, GOLD = 0xFFE9D1BD, CREAM = 0xFFF5F0ED,
-            DIM = 0xFFB8ADB0, RED = 0xFFB84949, GREEN = 0xFF75B39A;
+    static int PANEL = 0xF50B1016, ROW = 0xF51B2129, EDGE = 0xFF56606D, GOLD = 0xFFE4D2C4, CREAM = 0xFFF4F3F2,
+            DIM = 0xFFB7BDC7, RED = 0xFFBE4B50, GREEN = 0xFF75B39A;
     static final int INK = 0xFF06101A;
     static final String THEME_KEY = "theme";
-    // Dark glass, as the touch controls: Midnight blue (the default), Graphite, Teal
+    // RE6 crimson / cold steel (default), Graphite, Teal.
     private static final int[][] THEMES = {
-        {0xFA101012, 0xFF201D20, 0xFF685459, 0xFFE9D1BD, 0xFFF5F0ED, 0xFFB8ADB0, 0xFFB84949, 0xFF75B39A},
+        {0xF50B1016, 0xF51B2129, 0xFF56606D, 0xFFE4D2C4, 0xFFF4F3F2, 0xFFB7BDC7, 0xFFBE4B50, 0xFF75B39A},
         {0xF0121416, 0xFF1C1F23, 0xFF4A5560, 0xFFB8C6D4, 0xFFEDEFF2, 0xFF98A0A8, 0xFF8FA0B0, 0xFF5E9E7A},
         {0xF0081A1A, 0xFF0F2626, 0xFF2A8C8A, 0xFF6EE0D8, 0xFFE6F6F4, 0xFF8CB0AC, 0xFF3CC8C0, 0xFF5EA86E}};
 
@@ -126,7 +126,7 @@ final class SettingsMenu {
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(plate(PANEL, 1, 14));
+        root.setBackground(menuPanel());
 
         // top bar: the title, where you are, and the X; under it the tabs, then a fine accent line
         LinearLayout top = new LinearLayout(activity);
@@ -140,10 +140,16 @@ final class SettingsMenu {
         close.setPadding(dp(14), dp(4), dp(14), dp(4));
         close.setBackground(plate(ROW, 1, 16));
         close.setOnClickListener(v -> dialog.dismiss());
+        View marker = new View(activity);
+        marker.setBackgroundColor(RED);
+        LinearLayout.LayoutParams markerLp = new LinearLayout.LayoutParams(dp(4), dp(25));
+        markerLp.rightMargin = dp(10);
+        top.addView(marker, markerLp);
         top.addView(title);
         top.addView(sub, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         top.addView(close);
         root.addView(top);
+        root.addView(rule(RED, 2));
 
         folder = gameFolder(activity);
         ini = new Ini(folder);
@@ -218,7 +224,9 @@ final class SettingsMenu {
             tab.setGravity(Gravity.CENTER_HORIZONTAL);
             TextView b = text(names[k], credits ? 13 : 15, on ? GOLD : (credits ? DIM : CREAM), on);
             b.setPadding(dp(17), dp(11), dp(17), dp(10));
-            if (on) b.setBackground(plate(selectedFill(), 1, 9));
+            b.setTypeface(Typeface.create("sans-serif-condensed", on ? Typeface.BOLD : Typeface.NORMAL));
+            b.setLetterSpacing(0.025f);
+            if (on) b.setBackground(plate(selectedFill(), 1, 3));
             tab.addView(b);
             View bar = new View(activity);  // (the selected tab: an accent bar under it)
             bar.setBackgroundColor(on ? RED : Color.TRANSPARENT);
@@ -255,7 +263,7 @@ final class SettingsMenu {
                 pageRow(tr("GPU driver", "GPU 驱动"), tr("Which Vulkan driver the game uses.", "游戏使用的 Vulkan 驱动。"), this::buildDriver);
                 buildGraphics();
                 header(tr("More", "更多"));
-                pageRow(tr("Performance", "性能"), tr("GPU work, frame pacing and reversible compatibility options.", "GPU 负载、帧时间与可逆兼容选项。"), this::buildPerformance);
+                pageRow(tr("Performance", "性能"), tr("GPU work, frame pacing and reversible compatibility options.", "GPU 负载、帧时间与可逆兼容选项。"), () -> { buildLowEnd(); buildPerformance(); });
                 pageRow(tr("Advanced graphics", "高级图形"), tr("Driver workarounds, geometry and shader diagnostics.", "驱动兼容、几何与着色器诊断。"), this::buildGraphicsAdvanced);
                 pageRow(tr("Frame generation", "帧生成"), tr("Frames made between the game's.", "在游戏帧之间插入生成的帧。"), this::buildFrameGen);
                 pageRow(tr("Filters", "滤镜"), tr("The VHS and PS1 looks and the colour filter.", "录像带滤镜、PS1 风格滤镜与色彩滤镜。"), this::buildFilters);
@@ -276,7 +284,6 @@ final class SettingsMenu {
             case 3: buildMultiplayer(); break;
             case 4: buildMods(); break;
             case 5:
-                pageRow(tr("Performance", "性能"), tr("GPU work, memory and shaders.", "GPU 负载、内存与着色器。"), () -> { buildLowEnd(); buildPerformance(); });
                 pageRow(tr("Debug", "调试"), tr("Logs, bug reports and workarounds.", "日志、问题报告与兼容选项。"), this::buildDebug);
                 buildMenuSettings();
                 break;
@@ -594,18 +601,6 @@ final class SettingsMenu {
                 tr("Recheck vertex and index data on each draw instead of trusting earlier checks. May reduce FPS. Restart required.",
                         "每次绘制重新检查顶点与索引数据。可能降低帧率。需要重启。"),
                 "re6_strict_geometry", false);
-        header(tr("Shadow diagnostics", "阴影诊断"));
-        flag(tr("Shadow diagnostic log", "阴影诊断日志"),
-                tr("Records depth writes, missing shadow textures and comparison samplers every five seconds. Enable only to investigate glitches.",
-                        "每五秒记录深度写入、缺失阴影纹理与比较采样器。仅排查问题时启用。"),
-                "no_re6_shadow_log", true);
-        action(tr("Capture shadow problem", "捕获阴影问题"),
-                tr("Capture the next frame including depth and shadow maps. Return here and save the report afterwards.",
-                        "捕获下一帧，包括深度和阴影贴图，然后返回这里保存报告。"),
-                () -> { BugReport.capture(folder); dialog.dismiss(); });
-        action(tr("Save the report", "保存报告"),
-                tr("Puts log.txt, your settings and the captured frame into Download/mhrise-report.zip, to send.", "将 log.txt、设置及已捕获的帧保存到 Download/mhrise-report.zip。"),
-                this::saveReport);
         if ((gpu.eds || gpu.vids) && gpu.qualcommStock) {  // (the runtime keeps them off there: nvn/vk.cpp)
             header(tr("Extensions", "扩展"));
             note(tr("Extended dynamic state and vertex input dynamic state stay off on Qualcomm's own driver: it draws "
@@ -761,18 +756,6 @@ final class SettingsMenu {
         flag(tr("Stable rendering (Adreno 840)", "稳定渲染（Adreno 840）"),
                 tr("Preserve render targets and full barriers; wait for shaders and pipelines. May reduce FPS. Restart to compare.", "保留渲染目标及完整屏障，等待着色器和管线。可能降低帧率，重启后比较。"),
                 "a840_safe_render", false);
-        flag(tr("Test: refresh vertex data", "测试：刷新顶点数据"),
-                tr("Check vertex data on each submission. Test black triangles with this first.", "每次提交检查顶点数据。先用此项测试黑色三角形。"),
-                "no_lazy_vertices", false);
-        flag(tr("Exact buffer validation", "完整缓冲区校验"),
-                tr("Check every byte of large cached buffers instead of sampling. Tests intermittent black polygons; may use more CPU. Restart required.", "校验大型缓存缓冲区的全部字节，而非抽样。用于排查间歇性黑色多边形；可能增加 CPU 负载。需要重启。"),
-                "exact_buffer_hash", false);
-        flag(tr("Test: bypass vertex cache", "测试：绕过顶点缓存"),
-                tr("Copy vertex ranges again instead of caching. Diagnostic only; may lower FPS and increase heat.", "重新复制顶点范围而非缓存。仅用于诊断，可能降低帧率并增加发热。"),
-                "no_vertex_cache", false);
-        flag(tr("Test: log missing draws", "测试：记录未绘制项"),
-                tr("Log skipped draws and shader waits once per second in log.txt. Turn off after reproducing the glitch.", "每秒记录跳过的绘制和着色器等待到 log.txt。复现后关闭。"),
-                "log_skips", false);
         action(tr("Fix flashing textures", "修复闪烁纹理"),
                 tr("Apply conservative texture checks and full GPU barriers. May reduce FPS. Restart to test.", "启用保守纹理检查和完整 GPU 屏障。可能降低帧率。重启后测试。"),
                 () -> { ini.applyTextureStability(true, false); build(); });
@@ -1132,6 +1115,23 @@ final class SettingsMenu {
                 tr("Every 10 seconds, where the port's CPU time goes (\"perfil\" lines in the log), without the rest of "
                         + "the detailed log. Turn it on, play a minute, and send the report.", "每 10 秒将 CPU 耗时分布写入日志的「perfil」行。开启后游玩一分钟再保存报告即可。"),
                 "perf_stats", false);
+        header(tr("Shadow diagnostics", "阴影诊断"));
+        flag(tr("Shadow diagnostic log", "阴影诊断日志"),
+                tr("Records depth writes, missing shadow textures and comparison samplers every five seconds. Enable only to investigate glitches.",
+                        "每五秒记录深度写入、缺失阴影纹理与比较采样器。仅排查问题时启用。"),
+                "no_re6_shadow_log", true);
+        flag(tr("Test: refresh vertex data", "测试：刷新顶点数据"),
+                tr("Check vertex data on each submission. Test black triangles with this first.", "每次提交检查顶点数据。先用此项测试黑色三角形。"),
+                "no_lazy_vertices", false);
+        flag(tr("Exact buffer validation", "完整缓冲区校验"),
+                tr("Check every byte of large cached buffers instead of sampling. Tests intermittent black polygons; may use more CPU. Restart required.", "校验大型缓存缓冲区的全部字节，而非抽样。用于排查间歇性黑色多边形；可能增加 CPU 负载。需要重启。"),
+                "exact_buffer_hash", false);
+        flag(tr("Test: bypass vertex cache", "测试：绕过顶点缓存"),
+                tr("Copy vertex ranges again instead of caching. Diagnostic only; may lower FPS and increase heat.", "重新复制顶点范围而非缓存。仅用于诊断，可能降低帧率并增加发热。"),
+                "no_vertex_cache", false);
+        flag(tr("Test: log missing draws", "测试：记录未绘制项"),
+                tr("Log skipped draws and shader waits once per second in log.txt. Turn off after reproducing the glitch.", "每秒记录跳过的绘制和着色器等待到 log.txt。复现后关闭。"),
+                "log_skips", false);
         header(tr("Bug report", "问题报告"));
         flag(tr("Compile pipelines synchronously", "同步编译管线"),
                 tr("Diagnostic: wait for graphics pipelines instead of skipping draws while they compile. May cause initial stutter.", "诊断：等待图形管线编译，避免暂时跳过绘制。首次可能卡顿。"),
@@ -2227,7 +2227,7 @@ final class SettingsMenu {
     // ---- rows -----------------------------------------------------------------------------------------------------------
 
     private void header(String title) {
-        TextView t = text(title, 17, GOLD, true);
+        TextView t = text(title.toUpperCase(java.util.Locale.ROOT), 17, GOLD, true);
         t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         t.setLetterSpacing(0.06f);
         t.setPadding(dp(6), dp(18), 0, dp(6));
@@ -2258,7 +2258,7 @@ final class SettingsMenu {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         olp.setMargins(0, dp(4), 0, 0);
         outer.setLayoutParams(olp);
-        outer.setBackground(plate(ROW, 1, 12));
+        outer.setBackground(plate(ROW, 1, 3));
         LinearLayout r = new LinearLayout(activity);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(dp(52));
@@ -2266,7 +2266,8 @@ final class SettingsMenu {
         TextView t = text(title, 16, CREAM, false);
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         value.setPadding(dp(10), dp(6), dp(10), dp(6));
-        value.setBackground(plate(PANEL, 1, 6));
+        value.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        value.setBackground(plate(PANEL, 1, 2));
         r.addView(value);
         final TextView helpText = text(help, 13, DIM, false);
         helpText.setPadding(dp(14), 0, dp(14), dp(10));
@@ -2368,7 +2369,7 @@ final class SettingsMenu {
     private GradientDrawable gold() {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {GOLD, EDGE});
         g.setStroke(dp(1), CREAM);
-        g.setCornerRadius(dp(8));
+        g.setCornerRadius(dp(3));
         return g;
     }
 
@@ -2570,11 +2571,19 @@ final class SettingsMenu {
         return v;
     }
 
+    private GradientDrawable menuPanel() {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{PANEL, ROW, PANEL});
+        d.setStroke(dp(1), EDGE);
+        d.setCornerRadii(new float[]{dp(12), dp(12), dp(3), dp(3), dp(12), dp(12), dp(3), dp(3)});
+        return d;
+    }
+
     private GradientDrawable plate(int fill, int strokeDp, int radiusDp) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
         d.setStroke(dp(strokeDp), EDGE);
-        d.setCornerRadius(dp(Math.max(radiusDp, 6)));  // (rounded glass)
+        d.setCornerRadius(dp(Math.max(radiusDp, 2)));  // compact, angular HUD panels
         return d;
     }
 
