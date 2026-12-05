@@ -29,3 +29,7 @@ Referências de navegação: Steam Big Picture (https://help.steampowered.com/en
 ## Remoção de presets gráficos e opções de log
 
 O launcher não mostra mais o preset e o diálogo Configurações reúne pasta de dados, pasta do jogo e driver. A engrenagem mantém os ajustes gráficos individuais e a página Compatibilidade (geometria, shaders e drivers), sem a seção Log, captura de diagnóstico ou exportação de relatório. As opções de diagnóstico detalhado anteriormente habilitadas são desligadas antes de iniciar pelo launcher, inclusive flags legadas. Logs essenciais de falha permanecem no runtime; não são apagados arquivos de log existentes. As escolhas gráficas já gravadas são preservadas. O teste de INI verifica a desativação e a preservação das escolhas.
+
+## Tela inicial simplificada
+
+A pedido do usuário, substituída a tela temática por um formulário estático de duas pastas e botão Iniciar jogo. Sem animação, menu de navegação, driver ou presets na abertura. Instalações existentes mantêm os caminhos anteriores; instalações novas precisam selecionar a pasta do jogo e a raiz de dados. Os saves ficam em <dados>/save, e a raiz também contém configurações e cache. Alterar a raiz requer confirmação, sem mover ou apagar saves antigos. A rotina de início do jogo permanece idêntica. Validar seleção de pastas em instalação nova e atualização no aparelho.
