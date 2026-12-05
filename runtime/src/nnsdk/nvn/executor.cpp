@@ -3841,17 +3841,21 @@ bool Executor::run(const std::vector<const CommandList*>& lists) {
     const uint64_t draws0 = draws_, dispatches0 = dispatches_;
     // CPU de este hilo y cambios de contexto: si el envío dura mucho más que su CPU, estuvo esperando (cerrojos, el
     // kernel) o le quitaron el núcleo (involuntarios: otros hilos en los núcleos grandes, p. ej. los de carga del juego).
+    // Thread CPU and context-switch counters are used only by the detailed slow-submit log.
+    // Avoid two system calls per guest submission in normal gameplay.
+    log_state_ = NVN_FLAG("verbose_log");
     timespec cpu0{};
-    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu0);
     rusage ru0{};
-    getrusage(RUSAGE_THREAD, &ru0);
+    if (log_state_) {
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu0);
+        getrusage(RUSAGE_THREAD, &ru0);
+    }
     submit_index_++;
     // Interruptores, una vez por envío del juego. no_generations cambia la caché en el siguiente punto seguro
     // (entre draws o al terminar un envío de Vulkan).
     split_ = !NVN_FLAG("single_submit");
     gpu_stamps_ = !NVN_FLAG("ts_cpu");
     skip_compaction_gs_ = !NVN_FLAG("no_gs_skip");
-    log_state_ = NVN_FLAG("verbose_log");
     fast_depth_ = NVN_FLAG("fast_depth");
     prof_gpu_report();
     run_stamps_ = 0;
@@ -3863,11 +3867,11 @@ bool Executor::run(const std::vector<const CommandList*>& lists) {
     }
     generations_ = !NVN_FLAG("no_generations");
     buffer_cache_.set_generations(generations_);
-    prof_count_stage_keys_ = NVN_FLAG("verbose_log");
+    prof_count_stage_keys_ = log_state_;
     per_stage_keys_ = NVN_FLAG("pipelines_per_stage");
     // The per-draw times (one frame in kProfileEvery, a few clock reads per draw): with the detailed log, and with
     // Performance stats too, since where the executor's time goes in a heavy spot is what those reports are for
-    prof_timing_ = frame_ % kProfileEvery == 0 && (NVN_FLAG("verbose_log") || NVN_FLAG("perf_stats"));
+    prof_timing_ = frame_ % kProfileEvery == 0 && (log_state_ || NVN_FLAG("perf_stats"));
     if (prof_timing_ && prof_timed_frame_ != frame_) prof_timed_frame_ = frame_, prof_timed_frames_++;
     buffer_cache_.prof = prof_timing_ ? &fine_.vtx : nullptr;
     read_flags();
