@@ -41,13 +41,13 @@ final class SettingsMenu {
     // The menu's colours: a theme (System > Menu colours), set by applyTheme before anything is drawn. The names are
     // roles: PANEL the window, ROW a row, EDGE the outlines, GOLD the accent (values, the selected tab), CREAM the text,
     // DIM the help, RED and GREEN two more accents; INK the text on an accent fill
-    static int PANEL = 0xFA111012, ROW = 0xFF211E21, EDGE = 0xFF57454A, GOLD = 0xFFE5AD91, CREAM = 0xFFF5EDE9,
-            DIM = 0xFFB6A7A7, RED = 0xFFB84949, GREEN = 0xFF75B39A;
+    static int PANEL = 0xFA101012, ROW = 0xFF201D20, EDGE = 0xFF685459, GOLD = 0xFFE9D1BD, CREAM = 0xFFF5F0ED,
+            DIM = 0xFFB8ADB0, RED = 0xFFB84949, GREEN = 0xFF75B39A;
     static final int INK = 0xFF06101A;
     static final String THEME_KEY = "theme";
     // Dark glass, as the touch controls: Midnight blue (the default), Graphite, Teal
     private static final int[][] THEMES = {
-        {0xFA111012, 0xFF211E21, 0xFF57454A, 0xFFE5AD91, 0xFFF5EDE9, 0xFFB6A7A7, 0xFFB84949, 0xFF75B39A},
+        {0xFA101012, 0xFF201D20, 0xFF685459, 0xFFE9D1BD, 0xFFF5F0ED, 0xFFB8ADB0, 0xFFB84949, 0xFF75B39A},
         {0xF0121416, 0xFF1C1F23, 0xFF4A5560, 0xFFB8C6D4, 0xFFEDEFF2, 0xFF98A0A8, 0xFF8FA0B0, 0xFF5E9E7A},
         {0xF0081A1A, 0xFF0F2626, 0xFF2A8C8A, 0xFF6EE0D8, 0xFFE6F6F4, 0xFF8CB0AC, 0xFF3CC8C0, 0xFF5EA86E}};
 
@@ -132,7 +132,9 @@ final class SettingsMenu {
         LinearLayout top = new LinearLayout(activity);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(18), dp(10), dp(10), dp(4));
-        TextView title = text("RE6  /  " + tr("Settings", "设置"), 21, CREAM, true);
+        TextView title = text("RE6  /  " + tr("Settings", "设置"), 23, CREAM, true);
+        title.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        title.setLetterSpacing(0.05f);
         sub = text("", 15, DIM, false);
         TextView close = text("✕", 20, CREAM, false);
         close.setPadding(dp(14), dp(4), dp(14), dp(4));
@@ -216,10 +218,10 @@ final class SettingsMenu {
             tab.setGravity(Gravity.CENTER_HORIZONTAL);
             TextView b = text(names[k], credits ? 13 : 15, on ? GOLD : (credits ? DIM : CREAM), on);
             b.setPadding(dp(17), dp(11), dp(17), dp(10));
-            if (on) b.setBackground(plate(ROW, 1, 9));
+            if (on) b.setBackground(plate(selectedFill(), 1, 9));
             tab.addView(b);
             View bar = new View(activity);  // (the selected tab: an accent bar under it)
-            bar.setBackgroundColor(on ? GOLD : Color.TRANSPARENT);
+            bar.setBackgroundColor(on ? RED : Color.TRANSPARENT);
             tab.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
             tab.setOnClickListener(v -> {
                 section = k;
@@ -253,6 +255,7 @@ final class SettingsMenu {
                 pageRow(tr("GPU driver", "GPU 驱动"), tr("Which Vulkan driver the game uses.", "游戏使用的 Vulkan 驱动。"), this::buildDriver);
                 buildGraphics();
                 header(tr("More", "更多"));
+                pageRow(tr("Performance", "性能"), tr("GPU work, frame pacing and reversible compatibility options.", "GPU 负载、帧时间与可逆兼容选项。"), this::buildPerformance);
                 pageRow(tr("Advanced graphics", "高级图形"), tr("Driver workarounds, geometry and shader diagnostics.", "驱动兼容、几何与着色器诊断。"), this::buildGraphicsAdvanced);
                 pageRow(tr("Frame generation", "帧生成"), tr("Frames made between the game's.", "在游戏帧之间插入生成的帧。"), this::buildFrameGen);
                 pageRow(tr("Filters", "滤镜"), tr("The VHS and PS1 looks and the colour filter.", "录像带滤镜、PS1 风格滤镜与色彩滤镜。"), this::buildFilters);
@@ -2224,12 +2227,12 @@ final class SettingsMenu {
     // ---- rows -----------------------------------------------------------------------------------------------------------
 
     private void header(String title) {
-        TextView t = text(title, 18, GOLD, true);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView t = text(title, 17, GOLD, true);
+        t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         t.setLetterSpacing(0.06f);
         t.setPadding(dp(6), dp(18), 0, dp(6));
         list.addView(t);
-        View line = rule(EDGE, 1);
+        View line = rule(RED, 1);
         list.addView(line);
     }
 
@@ -2255,7 +2258,7 @@ final class SettingsMenu {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         olp.setMargins(0, dp(4), 0, 0);
         outer.setLayoutParams(olp);
-        outer.setBackground(plate(ROW, 1, 10));
+        outer.setBackground(plate(ROW, 1, 12));
         LinearLayout r = new LinearLayout(activity);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(dp(52));
@@ -2263,7 +2266,7 @@ final class SettingsMenu {
         TextView t = text(title, 16, CREAM, false);
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         value.setPadding(dp(10), dp(6), dp(10), dp(6));
-        value.setBackground(plate(PANEL, 1, 8));
+        value.setBackground(plate(PANEL, 1, 6));
         r.addView(value);
         final TextView helpText = text(help, 13, DIM, false);
         helpText.setPadding(dp(14), 0, dp(14), dp(10));
