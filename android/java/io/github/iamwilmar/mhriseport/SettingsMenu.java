@@ -2074,7 +2074,7 @@ final class SettingsMenu {
                 + "Switch (with JKSV or Checkpoint), Eden and Yuzu as it is.", "本移植版使用 Switch 存档格式，导出的存档可直接用于 Switch（JKSV 或 Checkpoint）、Eden 和 Yuzu。"));
         action(tr("Export (Switch, Eden)", "导出（Switch、Eden）"), tr("Saves a zip of the save folder (SAVEDATA).", "将存档目录（SAVEDATA）打包为 ZIP。"), () -> {
             dialog.dismiss();
-            activity.exportSave(false);
+            activity.exportSave();
         });
         action(tr("Back up now", "立即备份"), tr("Copies the save as it is now into the app's backups (the last 10 are kept). Not "
                 + "while the game shows its saving icon.", "把当前存档复制到备份中（保留最近 10 个）。游戏显示保存图标时请勿操作。"), () -> {

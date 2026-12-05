@@ -25,3 +25,9 @@ tools/lldb/crash_lldb.txt
 tools/lldb/lldb.log
 tools/lldb/server.log
 .DS_Store
+# Local diagnostics and temporary build/editor files.
+*.log
+*.tmp
+*.swp
+*.pyc
+*.class

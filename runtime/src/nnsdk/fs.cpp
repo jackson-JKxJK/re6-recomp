@@ -97,7 +97,7 @@ struct Mount {
 
 std::mutex g_mounts_m;
 std::map<std::string, Mount> g_mounts;
-int g_logged_opens = 0;
+std::atomic<unsigned> g_logged_opens{0};
 
 std::mutex g_save_m;
 int64_t g_save_size = kSaveSize, g_save_journal = kSaveJournalSize;  // lo que haya pedido ExtendSaveData
@@ -241,7 +241,8 @@ void backup(const Mount& m, const std::string& host) {
 void log_open(const char* path, bool ok) {
     if (!ok)
         printf("[fs] no existe: %s\n", path);
-    else if (g_logged_opens++ < 40)
+    else if (g_logged_opens.load(std::memory_order_relaxed) < 40 &&
+             g_logged_opens.fetch_add(1, std::memory_order_relaxed) < 40)
         printf("[fs] abre %s\n", path);
 }
 

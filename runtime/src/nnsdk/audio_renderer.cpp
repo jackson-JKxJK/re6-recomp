@@ -846,14 +846,16 @@ void output_loop(Renderer* r) {
             r->render_ns += t1 - t0;
             r->frames++;
             if (!r->next_report) r->next_report = t1 + 5'000'000'000;
-            if (t1 >= r->next_report && verbose()) {
-                int playing = 0;
-                for (auto& v : r->voices) playing += v->play_state == VoiceType::PlayState_Started;
-                printf("[audren] 5 s: %llu frames, %.1f us a frame, %d voices (%d playing), %llu starved, %llu aux "
-                       "underruns\n",
-                       (unsigned long long)r->frames, r->render_ns / 1000.0 / std::max<uint64_t>(r->frames, 1),
-                       int(r->voices.size()), playing, (unsigned long long)r->starved,
-                       (unsigned long long)r->aux_underruns);
+            if (t1 >= r->next_report) {
+                if (verbose()) {
+                    int playing = 0;
+                    for (auto& v : r->voices) playing += v->play_state == VoiceType::PlayState_Started;
+                    printf("[audren] 5 s: %llu frames, %.1f us a frame, %d voices (%d playing), %llu starved, %llu aux "
+                           "underruns\n",
+                           (unsigned long long)r->frames, r->render_ns / 1000.0 / std::max<uint64_t>(r->frames, 1),
+                           int(r->voices.size()), playing, (unsigned long long)r->starved,
+                           (unsigned long long)r->aux_underruns);
+                }
                 r->frames = r->starved = r->aux_underruns = 0;
                 r->render_ns = 0;
                 r->next_report = t1 + 5'000'000'000;
