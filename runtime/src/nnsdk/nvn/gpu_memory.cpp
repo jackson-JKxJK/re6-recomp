@@ -1,5 +1,6 @@
 #include "nnsdk/nvn/gpu_memory.h"
 
+#include <atomic>
 #include <cstdio>
 #include <unistd.h>
 #include <iterator>
@@ -66,6 +67,10 @@ void give_back(Block& b, VkDeviceSize offset, VkDeviceSize size) {
 bool allocate(VkDevice device, const VkMemoryAllocateInfo& ai, VkDeviceMemory* out) {
     VkResult r = vkAllocateMemory(device, &ai, nullptr, out);
     if (r == VK_SUCCESS) return true;
+    // Only the first eight failures are reported, including the expensive system-memory query.
+    static std::atomic<unsigned> logged{0};
+    if (logged.load(std::memory_order_relaxed) >= 8 ||
+        logged.fetch_add(1, std::memory_order_relaxed) >= 8) return false;
     long available_kb = -1;
     if (FILE* f = fopen("/proc/meminfo", "r")) {
         char line[128];
@@ -73,9 +78,7 @@ bool allocate(VkDevice device, const VkMemoryAllocateInfo& ai, VkDeviceMemory* o
             if (sscanf(line, "MemAvailable: %ld kB", &available_kb) == 1) break;
         fclose(f);
     }
-    static int logged = 0;
-    if (logged++ < 8)
-        NVN_LOG("vkAllocateMemory de %llu MB: %s (VkResult %d), RAM disponible %ld MB\n",
+    NVN_LOG("vkAllocateMemory de %llu MB: %s (VkResult %d), RAM disponible %ld MB\n",
                 static_cast<unsigned long long>(ai.allocationSize >> 20), r == VK_ERROR_OUT_OF_DEVICE_MEMORY ? "sin memoria de dispositivo"
                 : r == VK_ERROR_OUT_OF_HOST_MEMORY ? "sin memoria del host" : "error", r, available_kb / 1024);
     return false;
@@ -95,7 +98,7 @@ bool gpu_alloc(const VkMemoryRequirements& req, uint32_t memory_type, GpuAllocat
         bool ok = false;
         for (int attempt = 0; attempt < 4 && !ok; attempt++) {
             ok = allocate(c->device, ai, &out.memory);
-            if (!ok) usleep(40'000);
+            if (!ok && attempt < 3) usleep(40'000);
         }
         if (!ok) return false;
         std::lock_guard lock(g_mutex);
@@ -132,7 +135,7 @@ bool gpu_alloc(const VkMemoryRequirements& req, uint32_t memory_type, GpuAllocat
                 break;
             }
         }
-        if (!ok) {
+        if (!ok && attempt < 3) {
             g_mutex.unlock();
             usleep(40'000);
             g_mutex.lock();

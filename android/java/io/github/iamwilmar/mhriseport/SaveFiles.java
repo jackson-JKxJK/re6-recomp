@@ -5,7 +5,6 @@ import android.net.Uri;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
@@ -21,7 +20,6 @@ import java.util.zip.ZipOutputStream;
 // RE6 native Switch save export and backups. No cross-game conversion.
 final class SaveFiles {
     private SaveFiles() {}
-    private static final int KEEP_BACKUPS = 10;
 
     static File saveDir(File data) {
         return new File(data, "save");
@@ -61,35 +59,15 @@ final class SaveFiles {
     // ---- backups --------------------------------------------------------------------------------------------------------
 
     static List<File> backups(File data) {
-        List<File> out = new ArrayList<>();
-        File[] dirs = backupsDir(data).listFiles(File::isDirectory);
-        if (dirs == null) return out;
-        Arrays.sort(dirs, (a, b) -> b.getName().compareTo(a.getName()));  // (newest first: the names are dates)
-        out.addAll(Arrays.asList(dirs));
-        return out;
+        return SaveBackupStore.list(backupsDir(data));
     }
 
-    // The save as it is now into a folder of its own; null if there's none. Only the last few are kept.
     static String backup(File data) throws IOException {
-        File[] files = saveDir(data).listFiles(File::isFile);
-        if (files == null || files.length == 0) return null;
-        String name = stamp();
-        File dir = new File(backupsDir(data), name);
-        for (int i = 2; dir.exists(); i++) dir = new File(backupsDir(data), name + " (" + i + ")");
-        if (!dir.mkdirs()) throw new IOException("can't write " + dir);
-        for (File f : files) Files.copy(f.toPath(), new File(dir, f.getName()).toPath());
-        List<File> all = backups(data);
-        for (int i = KEEP_BACKUPS; i < all.size(); i++) Drivers.deleteTree(all.get(i));
-        return dir.getName();
+        return SaveBackupStore.backup(saveDir(data), backupsDir(data));
     }
 
     static String restore(File data, File backup) throws IOException {
-        File[] files = backup.listFiles(File::isFile);
-        if (files == null || files.length == 0) throw new IOException("that backup is empty");
-        String before = backup(data);
-        File dir = saveDir(data);
-        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("can't write " + dir);
-        for (File f : files) writeFile(new File(dir, f.getName()), Files.readAllBytes(f.toPath()));
+        String before = SaveBackupStore.restore(saveDir(data), backupsDir(data), backup);
         new File(new File(data, "save.bak"), ".pendiente").delete();
         return "Save de " + backup.getName() + " restaurado." + (before != null ? " Backup anterior: " + before + "." : "");
     }
@@ -115,19 +93,6 @@ final class SaveFiles {
         try (OutputStream o = cr.openOutputStream(uri, "wt")) {
             if (o == null) throw new IOException("can't write there");
             o.write(bytes);
-        }
-    }
-
-    // Written aside and renamed: never half a save file
-    private static void writeFile(File f, byte[] bytes) throws IOException {
-        File tmp = new File(f.getPath() + ".tmp");
-        try (FileOutputStream o = new FileOutputStream(tmp)) {
-            o.write(bytes);
-            o.getFD().sync();
-        }
-        if (!tmp.renameTo(f)) {
-            tmp.delete();
-            throw new IOException("can't write " + f.getName());
         }
     }
 
