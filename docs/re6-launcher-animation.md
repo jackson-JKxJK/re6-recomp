@@ -17,3 +17,7 @@ Após relato de fechamento na abertura do APK e325f4f, restaurados exatamente os
 ## Refino conservador após recuperação
 
 Base: 1ab8f10, confirmada pelo usuário como funcional. Alterações limitadas a SetupActivity (composição, painel, indicador informativo de preset e foco) e Re6LauncherArt (intensidade de névoa e posição do feixe). Mantidos os mesmos assets comprovados, inicialização, permissões, configuração das barras Android, temporizador, drivers, saves e runtime. Nenhum fullscreen experimental. A leitura do preset tem fallback visual. A imagem de referência guia a composição, não é inserida como tela de botões. Compilação não substitui teste no aparelho.
+
+## Menu celular e seleção sem retângulo
+
+Referências: https://www.wsgf.org/dr/resident-evil-6/en e https://www.mobygames.com/game/58397/resident-evil-6/screenshots/ps3/593168/ . A tela principal combina o logo fornecido pelo usuário à esquerda, opções em coluna à direita e fundo celular azul-violeta animado. O cenário urbano permanece nas outras telas. O realce usa halo elíptico radial com alpha zero nas extremidades e feixe horizontal afilado, sem drawRect na classe Flare; também desativa o destaque retangular de foco padrão do Android. Mantidos o temporizador anterior, os mesmos assets, barras do sistema e lógica de abertura do jogo. Sem alterações nos presets ou runtime.

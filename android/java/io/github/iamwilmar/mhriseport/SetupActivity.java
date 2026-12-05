@@ -452,37 +452,64 @@ public final class SetupActivity extends Activity {
     private void showHome(){
         page("MENU PRINCIPAL", "", this::showHome);
         buttons.setVisibility(View.GONE);
+
+        // One composition, two balanced regions. No card or frame behind the menu.
+        LinearLayout stage=new LinearLayout(this);
+        stage.setOrientation(LinearLayout.HORIZONTAL);
+        stage.setGravity(Gravity.CENTER_VERTICAL);
+        stage.setPadding(dp(8),dp(6),dp(8),dp(6));
+        body.addView(stage,new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout identity=new LinearLayout(this);
+        identity.setOrientation(LinearLayout.VERTICAL);
+        identity.setGravity(Gravity.CENTER);
+        identity.setPadding(dp(6),0,dp(12),0);
+        stage.addView(identity,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1.05f));
+        View six=new Re6LauncherArt.Emblem(this);
+        int logoHeight=Math.min(dp(124),Math.max(dp(66),getResources().getDisplayMetrics().heightPixels/3));
+        identity.addView(six,new LinearLayout.LayoutParams(logoHeight*3/5,logoHeight));
+        TextView brand=text("RESIDENT EVIL",25,CREAM,false);
+        brand.setGravity(Gravity.CENTER);
+        brand.setLetterSpacing(.08f);
+        brand.setIncludeFontPadding(false);
+        brand.setShadowLayer(dp(4),0,0,0xFF485BC1);
+        identity.addView(brand,new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView edition=text("R E C O M P",10,DIM,false);
+        edition.setTypeface(Typeface.DEFAULT);
+        edition.setGravity(Gravity.CENTER);
+        edition.setPadding(0,dp(7),0,0);
+        identity.addView(edition);
+
         buttons=new LinearLayout(this);
         buttons.setOrientation(LinearLayout.VERTICAL);
-        buttons.setGravity(Gravity.CENTER);
-        buttons.setPadding(dp(14),dp(5),dp(14),dp(8));
-        buttons.setBackground(glassPanel(0xC0070B19));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(
-                Math.min(dp(390),Math.max(dp(120),getResources().getDisplayMetrics().widthPixels-dp(64))),
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.gravity=Gravity.CENTER_HORIZONTAL;
-        lp.topMargin=dp(5);
-        body.addView(buttons,lp);
+        buttons.setGravity(Gravity.START);
+        buttons.setPadding(0,dp(3),dp(6),0);
+        stage.addView(buttons,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f));
+
+        TextView menuLabel=text("MENU PRINCIPAL",11,GOLD,false);
+        menuLabel.setLetterSpacing(.14f);
+        menuLabel.setPadding(dp(16),0,0,dp(6));
+        buttons.addView(menuLabel);
         Button play=action("JOGAR",true,v->startGame());
         action("CONFIGURAÇÕES",false,v->{showInstallation=true;showResult();});
         action("DRIVER GRÁFICO",false,v->startActivity(new Intent(this,DriverActivity.class)));
         action("SAIR",false,v->finish());
-        buttons.addView(divider(0x465E6A9A));
+
         LinearLayout meta=new LinearLayout(this);
         meta.setOrientation(LinearLayout.VERTICAL);
-        meta.setPadding(dp(4),0,dp(4),0);
-        selectedDriverLine=text(driverSummary(),11,DIM,false);
+        meta.setPadding(dp(16),dp(12),dp(6),0);
+        selectedDriverLine=text(driverSummary(),10,DIM,false);
         selectedDriverLine.setTypeface(Typeface.DEFAULT);
-        selectedDriverLine.setGravity(Gravity.CENTER);
         meta.addView(selectedDriverLine);
-        selectedPresetLine=text(presetSummary(),11,GOLD,false);
+        selectedPresetLine=text(presetSummary(),10,DIM,false);
         selectedPresetLine.setTypeface(Typeface.DEFAULT);
-        selectedPresetLine.setGravity(Gravity.CENTER);
         selectedPresetLine.setPadding(0,dp(3),0,0);
         meta.addView(selectedPresetLine);
         buttons.addView(meta);
         play.requestFocus();
-        if(launcherArt!=null)launcherArt.highlight(play);
+        if(launcherArt!=null){launcherArt.bind(body,six);launcherArt.highlight(play);}
     }
 
     private String presetSummary() {
@@ -612,10 +639,10 @@ public final class SetupActivity extends Activity {
         LinearLayout whole = new LinearLayout(this);
         whole.setOrientation(LinearLayout.VERTICAL);
         if(launcherArt!=null)launcherArt.setRunning(false);
-        launcherArt=new Re6LauncherArt(this);
-        whole.setBackground(launcherArt);
         boolean home="MENU PRINCIPAL".equals(title);
         homePage=home;
+        launcherArt=new Re6LauncherArt(this,home);
+        whole.setBackground(launcherArt);
 
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
@@ -629,27 +656,12 @@ public final class SetupActivity extends Activity {
         brand.setIncludeFontPadding(false);
         brand.setShadowLayer(dp(6), 0, 0, 0xFF5369E0);
         View six = new Re6LauncherArt.Emblem(this);
-        if(home){
-            // Explicit layout widths prevent the title and emblem separating in a vertical container.
-            int logoHeight=dp(64);
-            identity.addView(brand,new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,LinearLayout.LayoutParams.WRAP_CONTENT));
-            LinearLayout.LayoutParams logoSize=new LinearLayout.LayoutParams(dp(40),logoHeight);
-            logoSize.leftMargin=dp(8);
-            identity.addView(six,logoSize);
-            identity.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-            TextView edition=text("RECOMP  /  "+Game.VERSION,10,DIM,false);
-            edition.setTypeface(Typeface.DEFAULT);
-            edition.setGravity(Gravity.END);
-            identity.addView(edition);
-        }else{
-            identity.addView(brand);
-            LinearLayout.LayoutParams sixSize=new LinearLayout.LayoutParams(dp(44),dp(51));
-            sixSize.leftMargin=dp(8);identity.addView(six,sixSize);
-            identity.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-            identity.addView(text("RECOMP  •  " + Game.VERSION,11,DIM,false));
-        }
-        launcherArt.bind(whole,six);
+        identity.addView(brand);
+        LinearLayout.LayoutParams sixSize=new LinearLayout.LayoutParams(dp(44),dp(51));
+        sixSize.leftMargin=dp(8);identity.addView(six,sixSize);
+        identity.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        identity.addView(text("RECOMP  •  " + Game.VERSION,11,DIM,false));
+        launcherArt.bind(whole,home ? null : six);
         top.addView(identity);
         top.addView(divider(home ? 0x887E96D4 : EDGE));
         TextView t = text(title.toUpperCase(java.util.Locale.ROOT), 15, GOLD, false);
@@ -658,12 +670,13 @@ public final class SetupActivity extends Activity {
         TextView i = text(intro, 12, DIM, false);
         i.setPadding(0, dp(2), 0, 0);
         if(!home)top.addView(i);
-        whole.addView(top);
+        if(!home)whole.addView(top);
 
         ScrollView scroll = new ScrollView(this);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(pad * 2, 0, pad * 2, pad);
+        if(home){scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);body.setGravity(Gravity.CENTER_VERTICAL);}
         scroll.addView(body);
         whole.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
@@ -708,27 +721,32 @@ public final class SetupActivity extends Activity {
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setStateListAnimator(null);
+        b.setDefaultFocusHighlightEnabled(false);
         b.setBackgroundTintList(null);
         b.setBackground(Re6LauncherArt.selection(main && !homePage,true));
         if(homePage){
-            b.setTextSize(TypedValue.COMPLEX_UNIT_SP,18);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP,17);
+            b.setTextColor(0xFFBFC1D7);
+            b.setDefaultFocusHighlightEnabled(false);
             b.setFocusable(true);
             b.setFocusableInTouchMode(true);
         }
         b.setOnFocusChangeListener((v,focused)->{
             if(homePage) {
-                b.setTextColor(focused ? 0xFFFFFFFF : CREAM);
-                b.setShadowLayer(dp(focused ? 5 : 2),0,0,0xFF5369E0);
+                b.setTextColor(focused ? 0xFFF4F8FF : 0xFFBFC1D7);
+                b.setShadowLayer(dp(focused ? 5 : 1),0,0,0xFF5369E0);
             }
             if(focused)v.playSoundEffect(android.view.SoundEffectConstants.NAVIGATION_DOWN);
         });
         b.setShadowLayer(dp(3), 0, 0, 0xFF5369E0);
         b.setPadding(dp(12), 0, dp(12), 0);
+        b.setSingleLine(homePage);
+        if(homePage)b.setEllipsize(android.text.TextUtils.TruncateAt.END);
         b.setOnClickListener(click);
         boolean vertical = buttons.getOrientation() == LinearLayout.VERTICAL;
-        if (vertical) b.setGravity(homePage ? Gravity.CENTER : Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        if (vertical) b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         LinearLayout.LayoutParams lp = vertical
-                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(homePage ? 40 : 44))
+                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(homePage ? 38 : 44))
                 : new LinearLayout.LayoutParams(0, dp(46), main ? 1.4f : 1f);
         lp.setMargins(dp(4), 0, dp(4), 0);
         buttons.addView(b, lp);
@@ -782,6 +800,7 @@ public final class SetupActivity extends Activity {
         TextView t = text(label, 15, CREAM, false);
         t.setPadding(dp(12), dp(10), dp(12), dp(10));
         t.setBackground(Re6LauncherArt.selection(false));
+        t.setDefaultFocusHighlightEnabled(false);
         t.setFocusable(true);
         t.setClickable(true);
         t.setOnClickListener(click);
