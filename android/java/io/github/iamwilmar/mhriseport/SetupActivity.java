@@ -53,9 +53,9 @@ public final class SetupActivity extends Activity {
 
     // (the names are roles, as in SettingsMenu: WINE the page, PANEL a box, ROW a row, LIT a focused row, BRONZE a
     // chosen fill)
-    private static final int WINE = 0xFF08090F, PANEL = 0xEE141A25, ROW = 0xEE1C2433, LIT = 0xFF543047;
-    private static final int BRONZE = 0xFF342536, EDGE = 0xFF976B7F, GOLD = 0xFFF1D6C0;
-    private static final int CREAM = SettingsMenu.CREAM, DIM = 0xFF8FA2B8, GOOD = 0xFF8FD8A8, ALERT = 0xFFFF9678;
+    private static final int WINE = 0xFF09090B, PANEL = 0xF019171A, ROW = 0xF0222023, LIT = 0xFF56252B;
+    private static final int BRONZE = 0xFF262124, EDGE = 0xFF685459, GOLD = 0xFFE9D1BD;
+    private static final int CREAM = 0xFFF5F0ED, DIM = 0xFFB8ADB0, GOOD = 0xFF8FD8A8, ALERT = 0xFFFF9678;
 
     private File browsing;      // the browser's folder; null: the list of storages
     private boolean forData;    // what the browser is choosing
@@ -467,6 +467,7 @@ public final class SetupActivity extends Activity {
                 launchIni.applyA840ShadowDefaults();
                 launchIni.applyA840GeometryDefaults();
                 launchIni.applyA840RefinedDefaults();
+                launchIni.applyA840LightweightDiagnostics();
             }
             try {
                 ModFiles.prepareForLaunch(data);
@@ -544,11 +545,13 @@ public final class SetupActivity extends Activity {
         top.setPadding(pad * 2, dp(7), pad * 2, dp(5));
         LinearLayout identity = new LinearLayout(this);
         identity.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand = text("RESIDENT EVIL 6", 26, GOLD, true);
+        TextView brand = text("RESIDENT EVIL 6", 28, CREAM, true);
         brand.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         brand.setLetterSpacing(0.15f);
         identity.addView(brand, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        TextView edition = text("R E C O M P  /  O P T   T E S T", 11, 0xFFB9A5BA, false);
+        TextView edition = text("RECOMP  /  ARM64", 12, GOLD, false);
+        edition.setPadding(dp(10), dp(5), dp(10), dp(5));
+        edition.setBackground(plate(BRONZE, 1, 4));
         edition.setTypeface(Typeface.MONOSPACE);
         identity.addView(edition);
         top.addView(identity);
@@ -582,8 +585,8 @@ public final class SetupActivity extends Activity {
         i.setPadding(0, dp(4), 0, 0);
         top.addView(i);
         View rule = new View(this);
-        rule.setBackgroundColor(EDGE);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1);
+        rule.setBackgroundColor(0xFF91383F);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2));
         rlp.topMargin = dp(5);
         top.addView(rule, rlp);
         whole.addView(top);
@@ -625,10 +628,10 @@ public final class SetupActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextColor(main ? GOLD : CREAM);
+        b.setTextColor(CREAM);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         if (main) b.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        b.setBackground(states(BRONZE, LIT, main ? 2 : 1, 6));
+        b.setBackground(states(main ? 0xFF762D35 : BRONZE, main ? 0xFF9C4149 : LIT, 1, 9));
         b.setPadding(dp(18), 0, dp(18), 0);
         b.setOnClickListener(click);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(46));
@@ -652,7 +655,7 @@ public final class SetupActivity extends Activity {
     private LinearLayout panel(LinearLayout parent, String heading) {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
-        p.setBackground(plate(PANEL, 2, 6));
+        p.setBackground(plate(PANEL, 1, 12));
         p.setPadding(dp(14), dp(10), dp(14), dp(10));
         if (heading != null) p.addView(text(heading, 13, GOLD, true));
         LinearLayout.LayoutParams lp = parent == body
@@ -678,7 +681,7 @@ public final class SetupActivity extends Activity {
     private void item(LinearLayout parent, String label, View.OnClickListener click) {
         TextView t = text(label, 15, CREAM, false);
         t.setPadding(dp(12), dp(10), dp(12), dp(10));
-        t.setBackground(states(ROW, LIT, 1, 3));
+        t.setBackground(states(ROW, LIT, 1, 7));
         t.setFocusable(true);
         t.setClickable(true);
         t.setOnClickListener(click);
