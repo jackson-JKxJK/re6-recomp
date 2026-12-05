@@ -21,6 +21,7 @@ final class Re6LauncherArt extends Drawable {
     private final Bitmap city;
     private final boolean animatedCells;
     private Shader cellGlow;
+    private Shader mist;
     private final RectF cityRect = new RectF();
     private Shader fog;
     private final float[] px = new float[44], py = new float[44], speed = new float[44];
@@ -75,8 +76,10 @@ final class Re6LauncherArt extends Drawable {
         blue=new RadialGradient(w*.68f,h*.48f,w*.56f,new int[]{0x884252A4,0x00202D70},null,Shader.TileMode.CLAMP);
         violet=new RadialGradient(w*.88f,h*.12f,w*.32f,new int[]{0x665C397F,0x002F1A58},null,Shader.TileMode.CLAMP);
         vignette=new RadialGradient(w*.56f,h*.5f,Math.max(w,h)*.66f,new int[]{0,0x22000000,0xD9000000},new float[]{0,.48f,1},Shader.TileMode.CLAMP);
-        cellGlow=new RadialGradient(w*.66f,h*.46f,Math.max(w,h)*.63f,
-                new int[]{0x70404CB1,0x26303478,0},new float[]{0,.43f,1},Shader.TileMode.CLAMP);
+        cellGlow=new RadialGradient(w*.23f,h*.48f,Math.max(w,h)*.58f,
+                new int[]{0x75384487,0x20212C61,0},new float[]{0,.46f,1},Shader.TileMode.CLAMP);
+        mist=new RadialGradient(0,0,1,new int[]{0x413A4C9E,0x1E383D86,0},new float[]{0,.36f,1},Shader.TileMode.CLAMP);
+        if(animatedCells)return; // Main launcher has no polygon mesh or synthetic line grid.
         Random r=new Random(602012);fibres.reset();
         float[] xs=new float[42],ys=new float[42];
         for(int i=0;i<42;i++){
@@ -111,6 +114,7 @@ final class Re6LauncherArt extends Drawable {
         Rect b=getBounds();if(base==null||b.isEmpty())return;
         c.save();c.translate(b.left,b.top);float w=b.width(),h=b.height();
         if(city!=null){drawCity(c,w,h);c.restore();return;}
+        if(animatedCells){drawAtmosphere(c,w,h);c.restore();return;}
         wash(c,base,w,h);wash(c,blue,w,h);wash(c,violet,w,h);
         for(int i=0;i<cells.length;i++){
             if(cells[i]==null)continue;
@@ -119,17 +123,31 @@ final class Re6LauncherArt extends Drawable {
             p.setStrokeWidth(unit*.019f);p.setColor(0x536D78AC);c.drawPath(cells[i],p);
         }
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1,unit*.01f));p.setColor(0x285C6CBE);c.drawPath(fibres,p);
-        if(animatedCells){
-            float t=seconds();
-            p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);p.setShader(cellGlow);
-            p.setAlpha(150+(int)(45*Math.sin(t*.48f)));c.drawRect(0,0,w,h,p);
-            p.setShader(null);
-            for(int j=28;j<px.length;j++){
-                float x=((px[j]+t*.004f)%1f)*w,y=(1-((py[j]+t*.007f)%1f))*h;
-                p.setColor(0x887F94E7);c.drawCircle(x,y,Math.max(1f,h*.0022f),p);
-            }
-        }
         wash(c,vignette,w,h);c.restore();
+    }
+
+    // Soft indigo light around the emblem, a dark menu area and subtle drifting atmosphere.
+    // All shaders are created on bounds changes, not on animation frames.
+    private void drawAtmosphere(Canvas c,float w,float h){
+        wash(c,base,w,h);
+        wash(c,cellGlow,w,h);
+        float t=seconds();
+        p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);p.setShader(mist);
+        for(int j=0;j<2;j++){
+            p.setAlpha(100+(int)(22*Math.sin(t*.32f+j)));
+            c.save();
+            c.translate(w*(.24f+j*.26f+.055f*(float)Math.sin(t*.14f+j)),h*(.66f+j*.16f));
+            c.scale(w*.43f,h*.35f);
+            c.drawCircle(0,0,1,p);
+            c.restore();
+        }
+        p.setShader(null);
+        for(int j=32;j<px.length;j++){
+            float x=((px[j]+t*.003f)%1f)*w,y=(1-((py[j]+t*.005f)%1f))*h;
+            p.setColor(0x667D8FB8);
+            c.drawCircle(x,y,Math.max(.6f,h*.0014f),p);
+        }
+        wash(c,vignette,w,h);
     }
     private void drawCity(Canvas c,float w,float h) {
         float t=seconds();
@@ -165,48 +183,37 @@ final class Re6LauncherArt extends Drawable {
     }
     private static final class Flare extends Drawable{
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final boolean active, animated;
-        private final Path beam=new Path();
+        private final boolean active,animated;
+        // Two soft Gaussian-like radial gradients, no strokes, lines or solid cores.
         private final Shader halo=new RadialGradient(0,0,1,
-                new int[]{0xB44B7DFF,0x78405AF1,0x243144B0,0x0023338E},
-                new float[]{0,.22f,.58f,1},Shader.TileMode.CLAMP);
-        private Shader line;
-        private float centerX,centerY,radiusX,radiusY;
+                new int[]{0xB88DA8FF,0x80536EEF,0x35434BC1,0x0A293A94,0},
+                new float[]{0,.19f,.43f,.72f,1},Shader.TileMode.CLAMP);
+        private final Shader inner=new RadialGradient(0,0,1,
+                new int[]{0xC6C3D6FF,0x765A7CF9,0x164960D2,0},
+                new float[]{0,.22f,.62f,1},Shader.TileMode.CLAMP);
+        private float cx,cy,rx,ry;
         private int opacity=255;
-        Flare(boolean a,boolean animated){active=a;this.animated=animated;}
+        Flare(boolean active,boolean animated){this.active=active;this.animated=animated;}
         @Override protected void onBoundsChange(Rect b){
-            beam.reset();
-            if(b.isEmpty()){line=null;return;}
-            centerX=b.exactCenterX();
-            // In the original menu the light follows the selected baseline, with feathered ends.
-            centerY=b.top+b.height()*.62f;
-            radiusX=b.width()*.495f;
-            radiusY=b.height()*.28f;
-            line=new LinearGradient(b.left,0,b.right,0,
-                    new int[]{0,0x60394CFF,0xF3E0EEFF,0x903A58F9,0},
-                    new float[]{0,.16f,.46f,.78f,1},Shader.TileMode.CLAMP);
-            float thickness=Math.max(.6f,b.height()*.022f);
-            beam.moveTo(b.left,centerY);
-            beam.quadTo(centerX,centerY-thickness*2,b.right,centerY);
-            beam.quadTo(centerX,centerY+thickness*2,b.left,centerY);
-            beam.close();
+            cx=b.left+b.width()*.45f;
+            cy=b.top+b.height()*.54f;
+            rx=b.width()*.44f;
+            ry=b.height()*.46f;
         }
         @Override public void draw(Canvas c){
-            if(line==null)return;
+            if(rx<=0||ry<=0)return;
             float pulse=1f;
-            if(animated && ValueAnimator.areAnimatorsEnabled())
-                pulse=.86f+.14f*(float)Math.sin(SystemClock.uptimeMillis()%2400L*Math.PI/1200.0);
-            p.setStyle(Paint.Style.FILL);
-            p.setShader(halo);p.setAlpha((int)(opacity*(active?1f:.68f)*pulse));
-            c.save();
-            c.translate(centerX,centerY);
-            c.scale(radiusX,radiusY);
-            c.drawCircle(0,0,1,p);
+            if(animated&&ValueAnimator.areAnimatorsEnabled())
+                pulse=.90f+.10f*(float)Math.sin(SystemClock.uptimeMillis()%3000L*Math.PI/1500.0);
+            int alpha=(int)(opacity*(active?.90f:.58f)*pulse);
+            p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);
+            c.save();c.translate(cx,cy);c.scale(rx,ry);
+            p.setShader(halo);p.setAlpha(alpha);c.drawCircle(0,0,1,p);
             c.restore();
-            p.setShader(line);p.setAlpha((int)(opacity*(active?1f:.65f)*pulse));
-            c.drawPath(beam,p);
-            p.setShader(null);
-            p.setAlpha(255);
+            c.save();c.translate(cx,cy);c.scale(rx*.65f,ry*.58f);
+            p.setShader(inner);p.setAlpha(alpha*2/3);c.drawCircle(0,0,1,p);
+            c.restore();
+            p.setShader(null);p.setAlpha(255);
         }
         @Override public void setAlpha(int a){opacity=a;invalidateSelf();}
         @Override public void setColorFilter(ColorFilter f){p.setColorFilter(f);invalidateSelf();}

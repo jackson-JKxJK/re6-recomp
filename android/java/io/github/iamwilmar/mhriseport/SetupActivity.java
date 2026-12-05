@@ -58,7 +58,9 @@ public final class SetupActivity extends Activity {
     private File browsing;      // the browser's folder; null: the list of storages
     private boolean forData;    // what the browser is choosing
     private boolean inBrowser;
-    private boolean shown, waitingAccess, dataSetupFailed, showInstallation;
+    private boolean shown, waitingAccess, dataSetupFailed;
+    private boolean scanning;
+    private AlertDialog busyDialog;
     private Re6LauncherArt launcherArt;
     private boolean chinese;
     private DumpScanner.Result found;  // the game files of the game folder, once scanned
@@ -79,31 +81,30 @@ public final class SetupActivity extends Activity {
         super.onResume();
         if(launcherArt!=null)launcherArt.setRunning(true);
         if (!Environment.isExternalStorageManager()) {
-            showPermission();
-            shown = false;
+            if (!shown) { shown=true; showHome(); }
             return;
         }
-        if (shown) {
+        if (shown && !waitingAccess) {
             if (selectedDriverLine != null) selectedDriverLine.setText(driverSummary());
             if (selectedPresetLine != null) selectedPresetLine.setText(presetSummary());
             return;
-        }  // coming back from the background does not rescan game files
-        shown = true;
-        File data = saved(DATA_FILE);
-        DumpScanner.Result saved = data != null ? DumpScanner.load(data) : null;
-        if (saved != null) {
-            found = saved;
-            // Always show the operations launcher, including after the initial setup.
-            new File(data, "elegir_carpeta").delete();
-            new File(getFilesDir(), "ultimo_arranque.txt").delete();
-            showResult();
-            return;
         }
-        File game = gameFolder();
-        if (game != null && game.isDirectory()) scan(game);  // something moved since last time
-        else if (waitingAccess) showBrowser(null, false);  // (back from the permission screen with it on)
-        else showWelcome();
-        waitingAccess = false;
+        boolean requested=waitingAccess;
+        waitingAccess=false;
+        shown=true;
+        File data=saved(DATA_FILE);
+        DumpScanner.Result cached=data!=null ? DumpScanner.load(data) : null;
+        if(cached!=null) {
+            found=cached;
+            new File(data,"elegir_carpeta").delete();
+            new File(getFilesDir(),"ultimo_arranque.txt").delete();
+        }
+        showHome();
+        if(requested && !readyToPlay()) chooseGameFolder();
+        else if(cached==null && !scanning) {
+            File game=gameFolder();
+            if(game!=null && game.isDirectory())scan(game);
+        }
     }
 
     @Override protected void onPause(){
@@ -114,10 +115,7 @@ public final class SetupActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")  // still delivered with targetSdk 33; a controller sends BACK with B
     public void onBackPressed() {
-        if (inBrowser && browsing != null) showBrowser(parentOf(browsing), forData);
-        else if (inBrowser && found != null && found.ready()) showResult();
-        else if(showInstallation && found!=null && found.ready()){showInstallation=false;showResult();}
-        else super.onBackPressed();
+        super.onBackPressed();
     }
 
     // ---- the pages ------------------------------------------------------------------------------------------------------
@@ -126,126 +124,88 @@ public final class SetupActivity extends Activity {
         return SettingsMenu.localize(this, english, simplifiedChinese);
     }
 
-    private void showPermission() {
-        inBrowser = false;
-        page(tr("FILE ACCESS", "文件访问权限"),
-                tr("Allow file access in Android settings, then return here to choose your game folder.",
-                   "请在系统设置中开启“允许访问所有文件”，再返回此处选择游戏文件夹。"), this::showPermission);
-        gameGuide();
-        Button grant = action(tr("Open permission settings", "打开权限设置"), true, v -> {
-            waitingAccess = true;
-            say(tr("Allow access to all files, then return here.", "开启“允许访问所有文件”后返回此处。"), GOLD);
-            try {
-                startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                        Uri.parse("package:" + getPackageName())));
-            } catch (ActivityNotFoundException e) {
-                startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-            }
-        });
-        action(tr("Exit", "退出"), false, v -> finish());
-        grant.requestFocus();
+    private void requestFileAccess() {
+        new AlertDialog.Builder(this,android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Acesso aos arquivos")
+                .setMessage("Permita o acesso aos arquivos para localizar a pasta com ExeFS e RomFS. O launcher continuará nesta tela.")
+                .setNegativeButton("Cancelar",null)
+                .setPositiveButton("Permitir",(dialog,which)->{
+                    waitingAccess=true;
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:"+getPackageName())));
+                    } catch(ActivityNotFoundException e) {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                    }
+                }).show();
     }
 
-    private void showWelcome() {
-        inBrowser = false;
-        page(tr("GAME FILES", "游戏文件"),
-                tr("Choose the folder containing your extracted ExeFS and RomFS. The game reads the files in place.",
-                   "请选择包含已提取的 ExeFS 和 RomFS 的文件夹。游戏会直接从这里读取文件。"), this::showWelcome);
-        gameGuide();
-        Button pick = action(tr("Choose game folder", "选择游戏文件夹"), true, v -> showBrowser(Environment.getExternalStorageDirectory(), false));
-        action(tr("GPU driver", "GPU 驱动"), false, v -> startActivity(new Intent(this, DriverActivity.class)));
-        action(tr("Exit", "退出"), false, v -> finish());
-        pick.requestFocus();
+    private boolean readyToPlay() {
+        if(!Environment.isExternalStorageManager() || dataSetupFailed || found==null || !found.ready())return false;
+        File data=saved(DATA_FILE);
+        return data!=null && data.isDirectory() && new File(found.exefs).isDirectory()
+                && new File(found.romfs).isDirectory();
     }
 
-    // What the game folder has to look like, and what each part is
-    private void gameGuide() {
-        LinearLayout cols = columns();
-        LinearLayout left = panel(cols, tr("EXAMPLE FOLDER", "游戏文件夹示例"));
-        left.addView(tree(new String[] {
-            tr("Your game folder", "游戏文件夹"),
-            "├─ exefs",
-            "│    main, main.npdm",
-            "│    rtld, sdk, subsdk0",
-            "├─ romfs",
-            "│    " + Game.ROMFS_MARKER,
-            Game.UPDATE_MARKER != null ? "│    … " + Game.UPDATE_MARKER : "│    …",
-            tr("└─ DLC (optional)", "└─ DLC（可选）"),
-            tr("     <title ID>/romfs", "     <标题 ID>/romfs"),
-        }, 0, 1, 4, 7));
-        LinearLayout right = column(cols, tr("GAME VERSION " + Game.VERSION, "游戏版本 " + Game.VERSION));
-        right.addView(notes(tr((Game.UPDATE_MARKER == null ? "Use the base game's ExeFS and RomFS, or both from the 1.0.2 update (the RomFS with the update applied).\n\n"
-                        : "Use the ExeFS from this update and the base RomFS with the update applied.\n\n")
-                        + "Setup searches the folder you choose and its subfolders. Keep each DLC’s title ID in its folder name.\n\n"
-                        + "Saves and settings are configured automatically.",
-                (Game.UPDATE_MARKER == null ? "请使用本体的 ExeFS 和 RomFS，或者都用 1.0.2 更新版的（RomFS 要合并更新）。\n\n" : "请使用此版本的 ExeFS，以及已合并此更新的完整 RomFS。\n\n")
-                        + "程序会检查所选文件夹及其子文件夹。若有 DLC，请保留文件夹名称中的标题 ID。\n\n"
-                        + "存档和设置文件夹将自动配置。")));
+    private void chooseGameFolder() {
+        if(scanning)return;
+        if(!Environment.isExternalStorageManager()){requestFileAccess();return;}
+        File game=gameFolder();
+        showBrowser(game!=null && game.isDirectory()?game:Environment.getExternalStorageDirectory(),false);
     }
 
-    // ---- the folder browser ---------------------------------------------------------------------------------------------
-
-    private void showBrowser(File dir, boolean data) {
-        inBrowser = true;
-        browsing = dir;
-        forData = data;
-        page(data ? tr("DATA FOLDER", "数据文件夹") : tr("CHOOSE YOUR GAME FOLDER", "选择游戏文件夹"),
-                data ? tr("Choose a writable folder for your saves, shader cache, log and settings.",
-                          "请选择一个可写入的文件夹，用于存放存档、着色器缓存、日志和设置。")
-                     : tr("Open the folder containing ExeFS and RomFS, then select “Use this folder”.",
-                          "打开包含 ExeFS 和 RomFS 的文件夹，然后选择“使用此文件夹”。"),
-                () -> showBrowser(dir, data));
-        LinearLayout where = panel(body, tr("CURRENT FOLDER", "当前文件夹"));
-        TextView path = text(dir == null ? tr("Storage", "存储设备") : dir.getPath(), 14, GOLD, true);
-        path.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        where.addView(path);
-        if (dir == null) {
-            for (StorageVolume volume : getSystemService(StorageManager.class).getStorageVolumes()) {
-                File d = volume.getDirectory();
-                if (d != null) item(where, "[DISCO]  " + volume.getDescription(this), v -> showBrowser(d, data));
+    // Modal directory picker. The main scene stays behind it; no setup activity or wizard.
+    private void showBrowser(File dir,boolean data) {
+        if(scanning || isFinishing() || isDestroyed())return;
+        List<File> destinations=new ArrayList<>();
+        List<String> labels=new ArrayList<>();
+        if(dir==null) {
+            StorageManager manager=getSystemService(StorageManager.class);
+            if(manager!=null)for(StorageVolume volume:manager.getStorageVolumes()){
+                File f=volume.getDirectory();
+                if(f!=null){destinations.add(f);labels.add(volume.getDescription(this));}
             }
         } else {
-            item(where, tr("⬆   Up", "⬆   上一级"), v -> showBrowser(parentOf(dir), data));
-            if (!data) item(where, tr("Storage locations", "存储位置"), v -> showBrowser(null, false));
-            File[] subs = dir.listFiles(File::isDirectory);
-            int n = 0;
-            if (subs != null) {
-                Arrays.sort(subs, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
-                for (File sub : subs) {
-                    if (sub.getName().startsWith(".")) continue;
-                    item(where, "»  " + sub.getName(), v -> showBrowser(sub, data));
-                    n++;
+            destinations.add(parentOf(dir));labels.add("‹  Pasta anterior");
+            File[] subs=dir.listFiles(File::isDirectory);
+            if(subs!=null){
+                Arrays.sort(subs,(x,y)->x.getName().compareToIgnoreCase(y.getName()));
+                for(File sub:subs)if(!sub.getName().startsWith(".")){
+                    destinations.add(sub);labels.add("›  "+sub.getName());
                 }
             }
-            if (n == 0) where.addView(notes(tr("No subfolders", "没有子文件夹")));
         }
-        Button first = null;
-        if (dir != null) {
-            first = action(tr("Use this folder", "使用此文件夹"), true, v -> {
-                if (data) useDataFolder(dir);
-                else scan(dir);
+        AlertDialog.Builder picker=new AlertDialog.Builder(this,android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle(dir==null?"Armazenamento":dir.getPath())
+                .setItems(labels.toArray(new String[0]),(dialog,index)->showBrowser(destinations.get(index),data))
+                .setNegativeButton("Cancelar",null);
+        if(dir!=null) {
+            picker.setPositiveButton("Usar esta pasta",(dialog,index)->{
+                if(data)useDataFolder(dir);else scan(dir);
             });
-            if (data) action(tr("New folder here", "新建文件夹"), false, v -> {
-                File fresh = new File(dir, "RE6 port");
-                for (int k = 2; fresh.exists() && !fresh.isDirectory(); k++) fresh = new File(dir, "RE6 port " + k);
-                if (fresh.isDirectory() || fresh.mkdirs()) showBrowser(fresh, true);
-                else say(tr("Could not create a folder in ", "无法在此位置新建文件夹：") + dir.getPath(), ALERT);
-            });
+            picker.setNeutralButton("Discos",(dialog,index)->showBrowser(null,data));
         }
-        boolean back = found != null && found.ready();
-        action(back ? tr("Cancel", "取消") : tr("Exit", "退出"), false, v -> {
-            if (back) showResult();
-            else finish();
-        });
-        if (where.getChildCount() > 1) where.getChildAt(1).requestFocus();
-        else if (first != null) first.requestFocus();
+        picker.show();
     }
 
-    private void showBusy(String title, String what) {
-        inBrowser = false;
-        page(title, what, null);
-        LinearLayout p = panel(body, null);
-        p.addView(new android.widget.ProgressBar(this));
+    private void showBusy(String title,String what) {
+        scanning=true;
+        LinearLayout content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setGravity(Gravity.CENTER_VERTICAL);
+        content.setPadding(dp(22),dp(18),dp(22),dp(18));
+        content.addView(new android.widget.ProgressBar(this),new LinearLayout.LayoutParams(dp(36),dp(36)));
+        TextView label=text(what,13,CREAM,false);
+        label.setPadding(dp(14),0,0,0);
+        content.addView(label,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1));
+        busyDialog=new AlertDialog.Builder(this,android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle(title).setView(content).setCancelable(false).create();
+        busyDialog.show();
+    }
+
+    private void finishBusy() {
+        scanning=false;
+        if(busyDialog!=null){busyDialog.dismiss();busyDialog=null;}
     }
 
     // ---- the game folder ------------------------------------------------------------------------------------------------
@@ -253,7 +213,15 @@ public final class SetupActivity extends Activity {
     private void scan(File dir) {
         showBusy(tr("CHECKING GAME FILES…", "正在检查游戏文件…"), dir.getPath());
         new Thread(() -> {
-            DumpScanner.Result r = DumpScanner.scan(dir);
+            DumpScanner.Result r;
+            try { r=DumpScanner.scan(dir); }
+            catch(RuntimeException e) {
+                runOnUiThread(()->{
+                    finishBusy();
+                    if(!isFinishing()&&!isDestroyed())showResult(()->"Não foi possível verificar a pasta: "+e.getMessage(),ALERT);
+                });
+                return;
+            }
             String error = null;
             if (r.ready()) {
                 try {
@@ -267,10 +235,18 @@ public final class SetupActivity extends Activity {
             }
             String failure = error;
             runOnUiThread(() -> {
-                found = r;
-                dataSetupFailed = failure != null;
-                if (failure != null) showResult(() -> tr("Could not save the folder selection. ", "无法保存所选文件夹。") + failure, ALERT);
-                else showResult();
+                finishBusy();
+                if(isFinishing()||isDestroyed())return;
+                if(failure!=null){
+                    dataSetupFailed=true;
+                    showResult(()->"Não foi possível salvar a pasta: "+failure,ALERT);
+                }else if(!r.ready()){
+                    // An invalid replacement must not discard a previously valid installation.
+                    if(found==null || !found.ready())found=r;
+                    showResult(()->"Pasta inválida. Selecione a pasta que contém ExeFS e RomFS.",ALERT);
+                }else{
+                    found=r;dataSetupFailed=false;showResult();
+                }
             });
         }, "FindGame").start();
     }
@@ -327,6 +303,8 @@ public final class SetupActivity extends Activity {
             String failure = error;
             Supplier<String> done = note;
             runOnUiThread(() -> {
+                finishBusy();
+                if(isFinishing()||isDestroyed())return;
                 if (failure != null) showResult(() -> tr("Could not use ", "无法使用文件夹 ") + dir + " — " + failure, ALERT);
                 else showResult(done, GOLD);
             });
@@ -385,68 +363,33 @@ public final class SetupActivity extends Activity {
         showResult(null, GOLD);
     }
 
-    private void showResult(Supplier<String> message, int color) {
-        inBrowser = false;
-        browsing = null;
-        DumpScanner.Result r = found != null ? found : new DumpScanner.Result();
-        File game = gameFolder(), data = saved(DATA_FILE);
-        boolean dataOk = data != null && data.isDirectory();
-        boolean ready = r.ready() && dataOk && !dataSetupFailed;
-        if(ready && !showInstallation && message==null){showHome();return;}
-        showInstallation=ready;
-        page("CONFIGURAÇÕES", ready ? "Arquivos, armazenamento e driver." : "Verifique os arquivos do jogo.",
-                () -> showResult(message, color));
-        LinearLayout cols = columns();
-        buttons.setVisibility(View.GONE);
-        buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.VERTICAL);
-        buttons.setGravity(Gravity.CENTER_VERTICAL);
-        buttons.setPadding(0, dp(6), dp(22), dp(6));
-        cols.addView(buttons, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, .88f));
-        LinearLayout details = new LinearLayout(this);
-        details.setOrientation(LinearLayout.VERTICAL);
-        cols.addView(details, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.12f));
-        LinearLayout left = panel(details, "Arquivos do jogo");
-        left.addView(pathLine(game != null ? game.getPath() : tr("None selected", "尚未选择")));
-        left.addView(check(r.exefs != null, r.exefs != null ? tr("Game version ", "游戏版本 ") + Game.VERSIONS[Math.max(r.exefsVersion, 0)]
-                : r.exefsProblem != null ? r.exefsProblem.text(chinese)
-                : tr("ExeFS not found. Look for the folder with main and main.npdm.", "未找到 ExeFS。请检查是否包含 main 和 main.npdm。")));
-        left.addView(check(r.romfs != null, r.romfs != null ? tr("Game RomFS", "游戏 RomFS")
-                : r.romfsProblem != null ? r.romfsProblem.text(chinese) : tr("RomFS not found.", "未找到 RomFS。")));
-        if (Game.DLC_MARKER != null) {
-            left.addView(r.dlc.isEmpty() ? line(tr("·  No DLC (optional)", "·  未找到 DLC（可选）"), DIM)
-                    : check(true, r.dlc.size() + tr(" DLC", " 个 DLC")));
-            if (r.unknownDlc > 0)
-                left.addView(line("·  " + r.unknownDlc + tr(" DLC skipped. Keep the title ID in each folder name.",
-                        " 个 DLC 已跳过。请保留文件夹名称中的标题 ID。"), DIM));
+    private void showResult(Supplier<String> message,int color) {
+        inBrowser=false;browsing=null;
+        showHome();
+        if(message!=null)say(message.get(),color);
+    }
+
+    private void showLauncherSettings(){
+        File data=saved(DATA_FILE);
+        if(!readyToPlay() || data==null){
+            new AlertDialog.Builder(this,android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                    .setTitle("Configurações").setMessage("Selecione os arquivos do jogo primeiro.")
+                    .setNegativeButton("Fechar",null)
+                    .setPositiveButton("Selecionar pasta",(d,w)->chooseGameFolder()).show();
+            return;
         }
-
-        LinearLayout right = panel(details, "Dados e configurações");
-        right.addView(pathLine(dataOk ? data.getPath() : tr("None selected", "尚未选择")));
-        if (dataOk) {
-            boolean same = game != null && sameFolder(game, data);
-            right.addView(check(true, same ? tr("Saves, cache and log alongside game files", "存档、缓存和日志与游戏文件一起存放")
-                    : tr("Saves, cache and log", "存档、缓存和日志")));
-            right.addView(line(new File(data, "save").isDirectory() ? tr("·  Has saves", "·  已有存档")
-                    : tr("·  No saves yet", "·  暂无存档"), DIM));
-        } else {
-            right.addView(check(false, tr("Select the game folder again to configure saves automatically.", "重新选择游戏文件夹以自动配置存档。")));
-        }
-
-        right.addView(divider(EDGE));
-        right.addView(technical("Driver gráfico", 11, DIM));
-        selectedDriverLine = line(driverSummary(), GOLD);
-        right.addView(selectedDriverLine);
-
-        Button first = null;
-        if (ready) first = action("Jogar", true, v -> startGame());
-        Button changeGame = action(r.ready() ? tr("Game folder", "游戏文件夹") : tr("Choose game folder", "选择游戏文件夹"), !r.ready(),
-                v -> showBrowser(game != null && game.isDirectory() ? game : null, false));
-        if (first == null) first = changeGame;
-        action("DRIVER GRÁFICO", false, v -> startActivity(new Intent(this, DriverActivity.class)));
-        action(ready ? "VOLTAR" : "SAIR", false, v -> {if(ready){showInstallation=false;showResult();}else finish();});
-        if (message != null) say(message.get(), color);
-        first.requestFocus();
+        final Ini ini=new Ini(data);
+        final int current=ini.graphicsPreset();
+        final String[] options={"Baixo  ·  540p","Médio  ·  720p","Alto  ·  1080p"};
+        new AlertDialog.Builder(this,android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Qualidade gráfica")
+                .setSingleChoiceItems(options,current-1,(d,which)->{
+                    ini.applyGraphicsPreset(which+1);
+                    if(selectedPresetLine!=null)selectedPresetLine.setText(presetSummary());
+                    d.dismiss();
+                }).setNegativeButton("Fechar",null)
+                .setNeutralButton("Pasta de dados",(d,w)->showBrowser(data,true))
+                .show();
     }
 
     private void showHome(){
@@ -488,13 +431,14 @@ public final class SetupActivity extends Activity {
         buttons.setPadding(0,dp(3),dp(6),0);
         stage.addView(buttons,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f));
 
-        TextView menuLabel=text("MENU PRINCIPAL",11,GOLD,false);
+        TextView menuLabel=text("RESIDENT EVIL 6  /  RECOMP",10,GOLD,false);
         menuLabel.setLetterSpacing(.14f);
         menuLabel.setPadding(dp(16),0,0,dp(6));
         buttons.addView(menuLabel);
-        Button play=action("JOGAR",true,v->startGame());
-        action("CONFIGURAÇÕES",false,v->{showInstallation=true;showResult();});
+        Button play=action("JOGAR",true,v->{if(readyToPlay())startGame();else chooseGameFolder();});
+        action("CONFIGURAÇÕES",false,v->showLauncherSettings());
         action("DRIVER GRÁFICO",false,v->startActivity(new Intent(this,DriverActivity.class)));
+        action("PASTA DO JOGO",false,v->chooseGameFolder());
         action("SAIR",false,v->finish());
 
         LinearLayout meta=new LinearLayout(this);
@@ -503,17 +447,20 @@ public final class SetupActivity extends Activity {
         selectedDriverLine=text(driverSummary(),10,DIM,false);
         selectedDriverLine.setTypeface(Typeface.DEFAULT);
         meta.addView(selectedDriverLine);
-        selectedPresetLine=text(presetSummary(),10,DIM,false);
+        selectedPresetLine=text(presetSummary(),10,readyToPlay()?DIM:ALERT,false);
         selectedPresetLine.setTypeface(Typeface.DEFAULT);
         selectedPresetLine.setPadding(0,dp(3),0,0);
         meta.addView(selectedPresetLine);
         buttons.addView(meta);
-        play.requestFocus();
+        if(readyToPlay())play.requestFocus();
+        else {View folder=buttons.getChildAt(4);if(folder!=null)folder.requestFocus();}
         if(launcherArt!=null){launcherArt.bind(body,six);launcherArt.highlight(play);}
     }
 
     private String presetSummary() {
         // Informational only: an unavailable configuration must never prevent the launcher opening.
+        if(!Environment.isExternalStorageManager())return "Permissão de arquivos necessária";
+        if(!readyToPlay())return "Selecione a pasta do jogo";
         try {
             File data=saved(DATA_FILE);
             if(data!=null && data.isDirectory()) {
@@ -522,7 +469,7 @@ public final class SetupActivity extends Activity {
                 return "Preset: "+names[preset]+"  •  Arquivos verificados";
             }
         } catch(RuntimeException ignored) { }
-        return "Arquivos verificados";
+        return "Arquivos do jogo localizados";
     }
 
     private android.graphics.drawable.GradientDrawable glassPanel(int fill) {
@@ -700,7 +647,7 @@ public final class SetupActivity extends Activity {
         });
         setContentView(whole);
         launcherArt.setRunning(true);
-        if(android.animation.ValueAnimator.areAnimatorsEnabled()){whole.setAlpha(.25f);whole.animate().alpha(1f).setDuration(220).start();}
+        // Keep the main scene stable when a dialog closes; no full-window fade.
     }
 
     private void say(String s, int color) {
@@ -725,7 +672,7 @@ public final class SetupActivity extends Activity {
         b.setBackgroundTintList(null);
         b.setBackground(Re6LauncherArt.selection(main && !homePage,true));
         if(homePage){
-            b.setTextSize(TypedValue.COMPLEX_UNIT_SP,17);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP,16);
             b.setTextColor(0xFFBFC1D7);
             b.setDefaultFocusHighlightEnabled(false);
             b.setFocusable(true);
@@ -746,7 +693,7 @@ public final class SetupActivity extends Activity {
         boolean vertical = buttons.getOrientation() == LinearLayout.VERTICAL;
         if (vertical) b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         LinearLayout.LayoutParams lp = vertical
-                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(homePage ? 38 : 44))
+                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(homePage ? 40 : 44))
                 : new LinearLayout.LayoutParams(0, dp(46), main ? 1.4f : 1f);
         lp.setMargins(dp(4), 0, dp(4), 0);
         buttons.addView(b, lp);
